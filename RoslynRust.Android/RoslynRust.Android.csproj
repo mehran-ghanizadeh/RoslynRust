@@ -10,6 +10,9 @@
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- Optional 32-bit APK (RoslynRust-android-32bit.apk): build with -p:RoslynRustAndroid32Bit=true.
+         Scoped to this project so referenced net10.0 libraries are not restored for Android RIDs. -->
+    <RuntimeIdentifiers Condition="'$(RoslynRustAndroid32Bit)' == 'true'">android-arm;android-x86</RuntimeIdentifiers>
     <!-- Roslyn includes LSP/StreamJsonRpc assemblies that Mono AOT cannot compile; defer workspace init off UI thread instead. -->
     <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
   </PropertyGroup>

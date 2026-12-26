@@ -136,10 +136,9 @@ jobs:
 
       - name: Build 32-bit Release APK
         run: |
-          # Pass the RID list through the environment: the dotnet CLI splits -p: values on ';'.
-          export RuntimeIdentifiers='android-arm;android-x86'
+          # RoslynRustAndroid32Bit selects RuntimeIdentifiers android-arm;android-x86 inside the Android project only.
           dotnet publish RoslynRust.Android/RoslynRust.Android.csproj -c Release -f net10.0-android \
-            -p:AndroidPackageFormat=apk
+            -p:RoslynRustAndroid32Bit=true -p:AndroidPackageFormat=apk
 
       - name: Verify APK contents
         run: |
