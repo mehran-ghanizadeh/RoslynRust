@@ -1,0 +1,255 @@
+name: Release builds (Linux x64, Windows x86, Android 32-bit)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag to upload the built assets to
+        required: false
+        default: v1.0.0
+        type: string
+      upload_to_release:
+        description: Upload the built assets to the GitHub Release
+        required: false
+        default: true
+        type: boolean
+      build_linux_x64:
+        description: Build Linux x64
+        required: false
+        default: true
+        type: boolean
+      build_windows_x86:
+        description: Build Windows x86 (32-bit)
+        required: false
+        default: true
+        type: boolean
+      build_android_32bit:
+        description: Build Android 32-bit (armeabi-v7a + x86)
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+env:
+  CARGO_INCREMENTAL: "0"
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  linux-x64:
+    name: Linux x64 (Ubuntu 22.04)
+    if: ${{ inputs.build_linux_x64 }}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config zip cmake clang libclang-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev \
+            libvulkan-dev libwayland-dev libgtk-3-dev
+
+      - name: Build Roslyn host (needed by the live integration tests)
+        run: dotnet build RoslynRust.Core.Host/RoslynRust.Core.Host.csproj -c Release
+
+      - name: Run IDE tests
+        working-directory: RoslynRust.Ide
+        run: cargo test
+
+      - name: Build single-file Linux release
+        run: bash publish-linux.sh
+
+      - name: Verify standalone host extraction (no .NET on PATH)
+        run: |
+          set -euo pipefail
+          bin="$PWD/dist/RoslynRust-linux-x64"
+          file "$bin"
+          ldd "$bin" || true
+          objdump -T "$bin" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -3
+          work="$(mktemp -d)"
+          cp "$bin" "$work/"
+          cd "$work"
+          export HOME="$work/home" XDG_CACHE_HOME="$work/home/.cache"
+          mkdir -p "$HOME"
+          export DOTNET_ROOT=""
+          export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          if command -v dotnet >/dev/null 2>&1; then echo "dotnet unexpectedly on PATH"; exit 1; fi
+          host="$(./RoslynRust-linux-x64 --extract-host-only)"
+          echo "extracted host: $host"
+          test -x "$host"
+          printed="$(./RoslynRust-linux-x64 --print-host-path)"
+          test "$printed" = "$host"
+          case "$host" in "$XDG_CACHE_HOME/RoslynRust/bundled-host/"*) ;; *) echo "unexpected cache location"; exit 1 ;; esac
+          ls -l "$host"
+          ldd "$host" | grep -i 'not found' && exit 1 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RoslynRust-linux-x64
+          path: dist/RoslynRust-linux-x64
+
+      - name: Upload to GitHub Release
+        if: ${{ inputs.upload_to_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.release_tag }}" dist/RoslynRust-linux-x64 --clobber --repo "${{ github.repository }}"
+
+  android-32bit:
+    name: Android 32-bit (armeabi-v7a + x86)
+    if: ${{ inputs.build_android_32bit }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android workload
+        run: dotnet workload install android
+
+      - name: Build 32-bit Release APK
+        run: |
+          dotnet publish RoslynRust.Android/RoslynRust.Android.csproj -c Release -f net10.0-android \
+            -p:RuntimeIdentifiers="android-arm;android-x86" -p:AndroidPackageFormat=apk
+
+      - name: Verify APK contents
+        run: |
+          set -euo pipefail
+          apk="$(find RoslynRust.Android/bin/Release/net10.0-android -name '*-Signed.apk' | head -n 1)"
+          test -n "$apk"
+          mkdir -p dist
+          cp "$apk" dist/RoslynRust-android-32bit.apk
+          unzip -l dist/RoslynRust-android-32bit.apk > apk-list.txt
+          grep -E '^\s*[0-9]+ .* lib/' apk-list.txt | awk '{print $4}' | cut -d/ -f2 | sort | uniq -c
+          grep -q 'lib/armeabi-v7a/' apk-list.txt
+          grep -q 'lib/x86/' apk-list.txt
+          if grep -qE 'lib/(arm64-v8a|x86_64)/' apk-list.txt; then echo "64-bit libraries found in 32-bit APK"; exit 1; fi
+          if grep -qi 'aval''onia' apk-list.txt; then echo "unexpected UI framework entry"; exit 1; fi
+          "$ANDROID_HOME/build-tools/"*/apksigner verify --print-certs dist/RoslynRust-android-32bit.apk | head -n 3 || \
+            "$(ls -d "$ANDROID_SDK_ROOT/build-tools/"* | tail -n 1)/apksigner" verify dist/RoslynRust-android-32bit.apk
+          ls -l dist/RoslynRust-android-32bit.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RoslynRust-android-32bit
+          path: dist/RoslynRust-android-32bit.apk
+
+      - name: Upload to GitHub Release
+        if: ${{ inputs.upload_to_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.release_tag }}" dist/RoslynRust-android-32bit.apk --clobber --repo "${{ github.repository }}"
+
+  windows-x86:
+    name: Windows x86 (32-bit)
+    if: ${{ inputs.build_windows_x86 }}
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-msvc
+
+      - name: Publish self-contained win-x86 host and archive it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $stage = "dist/embedded-host-win-x86"
+          if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+          New-Item -ItemType Directory -Force "$stage/host" | Out-Null
+          dotnet publish RoslynRust.Core.Host/RoslynRust.Core.Host.csproj -c Release -r win-x86 --self-contained true -p:PublishSingleFile=false -p:PublishTrimmed=false -o "$stage/host"
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish win-x86 failed ($LASTEXITCODE)" }
+          Get-ChildItem "$stage/host" -Filter *.pdb -Recurse | Remove-Item -Force
+          New-Item -ItemType Directory -Force "$stage/Assets" | Out-Null
+          Copy-Item RoslynRust.Core.Host/Assets/northwind.db "$stage/Assets/northwind.db" -Force
+          $archive = (Join-Path (Get-Location) "dist/embedded-host-win-x86.zip")
+          if (Test-Path $archive) { Remove-Item $archive -Force }
+          Compress-Archive -Path "$stage/*" -DestinationPath $archive -CompressionLevel Optimal
+          "ROSLYNRUST_EMBEDDED_HOST_ZIP=$archive" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-Item $archive | Select-Object FullName, Length
+
+      - name: Build Roslyn host (needed by the live integration tests)
+        shell: pwsh
+        run: |
+          dotnet build RoslynRust.Core.Host/RoslynRust.Core.Host.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run IDE tests (x86)
+        working-directory: RoslynRust.Ide
+        shell: pwsh
+        run: |
+          Remove-Item Env:ROSLYNRUST_EMBEDDED_HOST_ZIP -ErrorAction SilentlyContinue
+          cargo test --target i686-pc-windows-msvc 2>&1 | Tee-Object -FilePath ../dist-test-x86.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build single-file Windows x86 release
+        id: build
+        working-directory: RoslynRust.Ide
+        shell: pwsh
+        run: |
+          cargo build --release --target i686-pc-windows-msvc --features embedded-host 2>&1 | Tee-Object -FilePath ../dist-build-x86.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify and package RoslynRust-win-x86.exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $built = "RoslynRust.Ide/target/i686-pc-windows-msvc/release/roslynrust-ide.exe"
+          if (-not (Test-Path $built)) { throw "not built: $built" }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $built dist/RoslynRust-win-x86.exe -Force
+          $work = Join-Path $env:RUNNER_TEMP "rr-x86-check"
+          New-Item -ItemType Directory -Force $work | Out-Null
+          Copy-Item dist/RoslynRust-win-x86.exe $work -Force
+          Push-Location $work
+          $env:DOTNET_ROOT = ""
+          $p = Start-Process -FilePath .\RoslynRust-win-x86.exe -ArgumentList "--extract-host-only=extract.txt" -Wait -PassThru
+          $host1 = (Get-Content extract.txt -Raw).Trim()
+          $p2 = Start-Process -FilePath .\RoslynRust-win-x86.exe -ArgumentList "--print-host-path=print.txt" -Wait -PassThru
+          $host2 = (Get-Content print.txt -Raw).Trim()
+          Pop-Location
+          Write-Host "extract exit $($p.ExitCode): $host1"
+          Write-Host "print   exit $($p2.ExitCode): $host2"
+          if ($p.ExitCode -ne 0 -or -not (Test-Path $host1)) { throw "host extraction failed" }
+          if ($host1 -ne $host2) { throw "print-host-path mismatch" }
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path dist/RoslynRust-win-x86.exe))
+          $pe = [BitConverter]::ToInt32($bytes, 0x3c)
+          $machine = [BitConverter]::ToUInt16($bytes, $pe + 4)
+          Write-Host ("PE machine: 0x{0:X4}" -f $machine)
+          if ($machine -ne 0x014c) { throw "not an x86 PE image" }
+          Get-Item dist/RoslynRust-win-x86.exe | Select-Object FullName, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RoslynRust-win-x86
+          path: dist/RoslynRust-win-x86.exe
+
+      - name: Upload to GitHub Release
+        if: ${{ inputs.upload_to_release }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.release_tag }}" dist/RoslynRust-win-x86.exe --clobber --repo "${{ github.repository }}"

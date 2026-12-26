@@ -927,7 +927,7 @@ fn cache_path_for(url: &str) -> PathBuf {
 
 const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
 
-/// Downloads 'url' to the cache using curl.exe. Returns the local path on success.
+/// Downloads 'url' to the cache using curl (curl.exe on Windows). Returns the local path on success.
 fn download_image(url: &str) -> Option<PathBuf> {
     let path = cache_path_for(url);
     if let Ok(meta) = std::fs::metadata(&path) {
@@ -938,7 +938,7 @@ fn download_image(url: &str) -> Option<PathBuf> {
     let dir = path.parent()?;
     std::fs::create_dir_all(dir).ok()?;
     let tmp = path.with_extension(format!("part{}", std::process::id()));
-    let mut cmd = std::process::Command::new("curl.exe");
+    let mut cmd = std::process::Command::new(if cfg!(windows) { "curl.exe" } else { "curl" });
     cmd.args([
         "-sL",
         "--fail",

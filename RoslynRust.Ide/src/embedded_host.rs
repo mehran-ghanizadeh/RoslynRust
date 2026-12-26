@@ -6,7 +6,8 @@
 //!
 //! The archive is produced by publish-release.ps1 and embedded by build.rs
 //! when ROSLYNRUST_EMBEDDED_HOST_ZIP points at it. It is extracted once into
-//! %LOCALAPPDATA%\RoslynRust\bundled-host\<hash>\ and reused afterwards.
+//! %LOCALAPPDATA%\RoslynRust\bundled-host\<hash>\ (Windows) or
+//! $XDG_CACHE_HOME/RoslynRust/bundled-host/<hash>/ (Linux) and reused afterwards.
 
 use std::fs;
 use std::io;
@@ -19,7 +20,17 @@ static EMBEDDED_HOST_ZIP: &[u8] = include_bytes!(env!("ROSLYNRUST_EMBEDDED_HOST_
 const EMBEDDED_HOST_HASH: &str = env!("ROSLYNRUST_EMBEDDED_HOST_HASH");
 
 const READY_MARKER: &str = ".ready";
-const HOST_REL: &str = "host/RoslynRust.Core.Host.exe";
+/// Host executable file name: Windows adds the .exe suffix, Linux does not.
+const HOST_EXE_NAME: &str = if cfg!(windows) {
+    "RoslynRust.Core.Host.exe"
+} else {
+    "RoslynRust.Core.Host"
+};
+const HOST_REL: &str = if cfg!(windows) {
+    "host/RoslynRust.Core.Host.exe"
+} else {
+    "host/RoslynRust.Core.Host"
+};
 
 /// Returns the embedded host executable, extracting the archive on first use.
 pub fn embedded_host_executable() -> Option<PathBuf> {
@@ -42,12 +53,24 @@ pub fn embedded_host_executable() -> Option<PathBuf> {
 
 #[cfg(feature = "embedded-host")]
 fn bundled_host_root() -> Option<PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("AppData").join("Local"))
-        })?;
-    Some(base.join("RoslynRust").join("bundled-host"))
+    #[cfg(windows)]
+    {
+        let base = std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("AppData").join("Local"))
+            })?;
+        Some(base.join("RoslynRust").join("bundled-host"))
+    }
+    #[cfg(not(windows))]
+    {
+        let non_empty = |v: Option<std::ffi::OsString>| v.filter(|s| !s.is_empty());
+        let base = non_empty(std::env::var_os("XDG_CACHE_HOME"))
+            .map(PathBuf::from)
+            .or_else(|| non_empty(std::env::var_os("HOME")).map(|h| PathBuf::from(h).join(".cache")))
+            .unwrap_or_else(std::env::temp_dir);
+        Some(base.join("RoslynRust").join("bundled-host"))
+    }
 }
 
 fn is_ready(dir: &Path) -> bool {
@@ -55,7 +78,7 @@ fn is_ready(dir: &Path) -> bool {
 }
 
 /// Extracts zip_bytes into root/<hash>/ unless a complete extraction already
-/// exists there. Returns the path of host/RoslynRust.Core.Host.exe.
+/// exists there. Returns the path of host/RoslynRust.Core.Host(.exe).
 pub fn ensure_extracted(zip_bytes: &[u8], hash: &str, root: &Path) -> io::Result<PathBuf> {
     let dest = root.join(hash);
     if is_ready(&dest) {
@@ -75,7 +98,7 @@ pub fn ensure_extracted(zip_bytes: &[u8], hash: &str, root: &Path) -> io::Result
         if !tmp.join(HOST_REL).is_file() {
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
-                "embedded archive does not contain host/RoslynRust.Core.Host.exe",
+                format!("embedded archive does not contain {HOST_REL}"),
             ));
         }
         fs::write(tmp.join(READY_MARKER), hash.as_bytes())?;
@@ -128,6 +151,25 @@ fn extract_zip(zip_bytes: &[u8], target: &Path) -> io::Result<()> {
         }
         let mut file = fs::File::create(&out)?;
         io::copy(&mut entry, &mut file)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            drop(file);
+            // Keep the mode stored in the archive when present; the host executable
+            // (and shared libraries shipped with it) must always be readable/executable.
+            let stored = entry.unix_mode().map(|m| m & 0o7777).filter(|m| *m != 0);
+            let name = out.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            let must_exec = name == HOST_EXE_NAME || name.ends_with(".so") || name.contains(".so.");
+            let mode = match (stored, must_exec) {
+                (Some(m), true) => Some(m | 0o755),
+                (None, true) => Some(0o755),
+                (Some(m), false) => Some(m),
+                (None, false) => None,
+            };
+            if let Some(mode) = mode {
+                fs::set_permissions(&out, fs::Permissions::from_mode(mode))?;
+            }
+        }
     }
     Ok(())
 }
@@ -166,7 +208,7 @@ mod tests {
             let mut w = zip::ZipWriter::new(&mut buf);
             let opts = zip::write::SimpleFileOptions::default()
                 .compression_method(zip::CompressionMethod::Deflated);
-            w.start_file("host/RoslynRust.Core.Host.exe", opts).unwrap();
+            w.start_file(HOST_REL, opts).unwrap();
             w.write_all(b"fake host").unwrap();
             w.start_file("host/coreclr.dll", opts).unwrap();
             w.write_all(b"fake coreclr").unwrap();
@@ -192,7 +234,7 @@ mod tests {
         let root = temp_root("reuse");
         let zip = synthetic_archive();
         let exe = ensure_extracted(&zip, "abc123", &root).expect("extract");
-        assert_eq!(exe, root.join("abc123").join("host").join("RoslynRust.Core.Host.exe"));
+        assert_eq!(exe, root.join("abc123").join(HOST_REL));
         assert_eq!(fs::read(&exe).unwrap(), b"fake host");
         assert!(root.join("abc123").join(READY_MARKER).is_file());
         assert!(root.join("abc123").join("Assets/northwind.db").is_file());
@@ -222,6 +264,17 @@ mod tests {
         let exe = ensure_extracted(&synthetic_archive(), "abc123", &root).expect("re-extract");
         assert_eq!(fs::read(&exe).unwrap(), b"fake host");
         assert!(broken.join(READY_MARKER).is_file());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn extracted_unix_host_is_executable() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = temp_root("unixmode");
+        let exe = ensure_extracted(&synthetic_archive(), "abc123", &root).expect("extract");
+        let mode = fs::metadata(&exe).unwrap().permissions().mode();
+        assert_eq!(mode & 0o111, 0o111, "host must be executable, mode {mode:o}");
         let _ = fs::remove_dir_all(&root);
     }
 

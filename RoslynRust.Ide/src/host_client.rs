@@ -488,12 +488,19 @@ fn handle_response(req: PendingRequest, result: Value, tx: &Sender<HostEvent>) {
     }
 }
 
+/// Host executable file name: Windows adds the .exe suffix, Linux does not.
+pub(crate) const HOST_EXE_NAME: &str = if cfg!(windows) {
+    "RoslynRust.Core.Host.exe"
+} else {
+    "RoslynRust.Core.Host"
+};
+
 /// Finds the RoslynRust.Core.Host executable.
 ///
-/// A bundled host shipped next to roslynrust-ide.exe always wins, so a portable
+/// A bundled host shipped next to the IDE executable always wins, so a portable
 /// package uses its own self-contained host (no .NET runtime or SDK required):
-///   1. <exe dir>/host/RoslynRust.Core.Host.exe
-///   2. <exe dir>/RoslynRust.Core.Host.exe
+///   1. <exe dir>/host/RoslynRust.Core.Host(.exe)
+///   2. <exe dir>/RoslynRust.Core.Host(.exe)
 /// Only when neither exists do the development/build locations get searched.
 pub fn find_host_executable() -> Option<PathBuf> {
     let exe_dir = std::env::current_exe()
@@ -533,8 +540,8 @@ pub fn find_host_executable() -> Option<PathBuf> {
 pub(crate) fn sibling_host_executable(exe_dir: Option<&Path>) -> Option<PathBuf> {
     let dir = exe_dir?;
     for rel in [
-        "host/RoslynRust.Core.Host.exe",
-        "RoslynRust.Core.Host.exe",
+        Path::new("host").join(HOST_EXE_NAME),
+        PathBuf::from(HOST_EXE_NAME),
     ] {
         let candidate = dir.join(rel);
         if candidate.is_file() {
@@ -548,11 +555,12 @@ pub(crate) fn resolve_host_executable(
     exe_dir: Option<&Path>,
     search_roots: &[PathBuf],
 ) -> Option<PathBuf> {
+    let bundled = [
+        Path::new("host").join(HOST_EXE_NAME),
+        PathBuf::from(HOST_EXE_NAME),
+    ];
     if let Some(dir) = exe_dir {
-        for rel in [
-            "host/RoslynRust.Core.Host.exe",
-            "RoslynRust.Core.Host.exe",
-        ] {
+        for rel in &bundled {
             let candidate = dir.join(rel);
             if candidate.is_file() {
                 return Some(candidate);
@@ -560,14 +568,28 @@ pub(crate) fn resolve_host_executable(
         }
     }
 
-    let rel_candidates = [
-        "host/RoslynRust.Core.Host.exe",
-        "RoslynRust.Core.Host.exe",
-        "RoslynRust.Core.Host/bin/Debug/net10.0/RoslynRust.Core.Host.exe",
-        "RoslynRust.Core.Host/bin/Release/net10.0/RoslynRust.Core.Host.exe",
-        "RoslynRust.Core.Host/bin/Release/net10.0/win-x64/RoslynRust.Core.Host.exe",
-        "RoslynRust.Core.Host/bin/Release/net10.0/win-x64/publish/RoslynRust.Core.Host.exe",
-    ];
+    let mut rel_candidates: Vec<PathBuf> = bundled.to_vec();
+    for rel in [
+        "RoslynRust.Core.Host/bin/Debug/net10.0",
+        "RoslynRust.Core.Host/bin/Release/net10.0",
+    ] {
+        rel_candidates.push(Path::new(rel).join(HOST_EXE_NAME));
+    }
+    let rids: &[&str] = if cfg!(windows) {
+        &["win-x64", "win-x86", "win-arm64"]
+    } else {
+        &["linux-x64", "linux-arm64"]
+    };
+    for rid in rids {
+        for suffix in ["", "/publish"] {
+            rel_candidates.push(
+                Path::new("RoslynRust.Core.Host/bin/Release/net10.0")
+                    .join(rid)
+                    .join(suffix.trim_start_matches('/'))
+                    .join(HOST_EXE_NAME),
+            );
+        }
+    }
 
     for root in search_roots {
         for rel in &rel_candidates {
@@ -598,7 +620,7 @@ fn build_host_command() -> Result<Command, String> {
         return Ok(cmd);
     }
 
-    Err("Could not locate RoslynRust.Core.Host.exe or RoslynRust.Core.Host.csproj".into())
+    Err(format!("Could not locate {HOST_EXE_NAME} or RoslynRust.Core.Host.csproj"))
 }
 
 #[cfg(test)]
@@ -613,7 +635,7 @@ mod tests {
         let dev = base.join("dev");
         std::fs::create_dir_all(pkg.join("host")).unwrap();
         std::fs::create_dir_all(dev.join("RoslynRust.Core.Host/bin/Release/net10.0")).unwrap();
-        let dev_host = dev.join("RoslynRust.Core.Host/bin/Release/net10.0/RoslynRust.Core.Host.exe");
+        let dev_host = dev.join("RoslynRust.Core.Host/bin/Release/net10.0").join(HOST_EXE_NAME);
         std::fs::write(&dev_host, b"dev").unwrap();
         let roots = vec![pkg.clone(), dev.clone()];
 
@@ -621,12 +643,12 @@ mod tests {
         assert_eq!(resolve_host_executable(Some(&pkg), &roots), Some(dev_host.clone()));
 
         // Sibling exe next to the IDE beats the dev path.
-        let sibling = pkg.join("RoslynRust.Core.Host.exe");
+        let sibling = pkg.join(HOST_EXE_NAME);
         std::fs::write(&sibling, b"sibling").unwrap();
         assert_eq!(resolve_host_executable(Some(&pkg), &roots), Some(sibling.clone()));
 
         // host subfolder beats both the sibling exe and the dev path.
-        let bundled = pkg.join("host").join("RoslynRust.Core.Host.exe");
+        let bundled = pkg.join("host").join(HOST_EXE_NAME);
         std::fs::write(&bundled, b"bundled").unwrap();
         assert_eq!(resolve_host_executable(Some(&pkg), &roots), Some(bundled));
 

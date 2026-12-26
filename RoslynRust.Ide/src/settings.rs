@@ -146,6 +146,20 @@ impl Default for AppSettings {
 
 impl AppSettings {
     pub fn settings_path() -> PathBuf {
+        // Linux: keep settings in the per-user config directory, because the binary
+        // may live in a read-only location (e.g. /usr/local/bin).
+        #[cfg(not(windows))]
+        {
+            let non_empty = |v: Option<std::ffi::OsString>| v.filter(|s| !s.is_empty());
+            let base = non_empty(std::env::var_os("XDG_CONFIG_HOME"))
+                .map(PathBuf::from)
+                .or_else(|| {
+                    non_empty(std::env::var_os("HOME")).map(|h| PathBuf::from(h).join(".config"))
+                });
+            if let Some(base) = base {
+                return base.join("RoslynRust").join("roslynrust-ide.settings.json");
+            }
+        }
         if let Ok(exe) = std::env::current_exe() {
             if let Some(dir) = exe.parent() {
                 return dir.join("roslynrust-ide.settings.json");
@@ -171,6 +185,9 @@ impl AppSettings {
 
     pub fn save_to(&self, path: &std::path::Path) {
         if let Ok(json) = serde_json::to_string_pretty(self) {
+            if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
             let _ = std::fs::write(path, json);
         }
     }

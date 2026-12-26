@@ -29,8 +29,14 @@ mod dwm {
         fn GetWindowThreadProcessId(hwnd: Hwnd, pid: *mut u32) -> u32;
         fn IsWindowVisible(hwnd: Hwnd) -> i32;
         fn GetWindowRect(hwnd: Hwnd, rect: *mut RECT) -> i32;
+        #[cfg(target_pointer_width = "64")]
         fn GetWindowLongPtrW(hwnd: Hwnd, index: i32) -> isize;
+        #[cfg(target_pointer_width = "64")]
         fn SetWindowLongPtrW(hwnd: Hwnd, index: i32, value: isize) -> isize;
+        #[cfg(target_pointer_width = "32")]
+        fn GetWindowLongW(hwnd: Hwnd, index: i32) -> isize;
+        #[cfg(target_pointer_width = "32")]
+        fn SetWindowLongW(hwnd: Hwnd, index: i32, value: isize) -> isize;
         fn SetWindowPos(hwnd: Hwnd, after: Hwnd, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
     }
     #[repr(C)]
@@ -40,6 +46,11 @@ mod dwm {
         right: i32,
         bottom: i32,
     }
+
+    // GetWindowLongPtrW / SetWindowLongPtrW are exported only by 64-bit user32;
+    // 32-bit Windows exports GetWindowLongW / SetWindowLongW instead.
+    #[cfg(target_pointer_width = "32")]
+    use self::{GetWindowLongW as GetWindowLongPtrW, SetWindowLongW as SetWindowLongPtrW};
 
     struct Search {
         pid: u32,
@@ -92,6 +103,7 @@ mod dwm {
 
 pub struct SplashView {
     dark: bool,
+    #[cfg_attr(not(windows), allow(dead_code))]
     native_shadow_checked: bool,
 }
 
