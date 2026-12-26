@@ -2,7 +2,7 @@
 
 **A fast, native C# scripting IDE inspired by [LINQPad](https://www.linqpad.net/)** — a desktop scratchpad for writing and running C# scripts (`.csx`) with zero ceremony, rich `.Dump()` output, LINQ queries, NuGet packages and an integrated debugger.
 
-RoslynRust combines a **Rust + [GPUI](https://www.gpui.rs/) 0.3** Windows desktop frontend and a **native .NET 10 for Android** mobile app on top of a shared **.NET 10 / Roslyn** scripting core (`RoslynRust.Core`). The Windows release ships as a **single, self-contained `RoslynRust.exe`** (no .NET install required), and the Android release ships as **`RoslynRust.apk`** (Android 6.0+).
+RoslynRust combines a **Rust + [GPUI](https://www.gpui.rs/) 0.3** desktop frontend (Windows and Linux) and a **native .NET 10 for Android** mobile app on top of a shared **.NET 10 / Roslyn** scripting core (`RoslynRust.Core`). The desktop releases ship as **single, self-contained executables** (no .NET install required): **`RoslynRust.exe`** (Windows x64), **`RoslynRust-win-x86.exe`** (Windows x86 / 32-bit) and **`RoslynRust-linux-x64`** (Linux x64, e.g. Ubuntu 22.04+). The Android release ships as **`RoslynRust.apk`** (Android 6.0+, 64-bit `arm64-v8a` / `x86_64`) and **`RoslynRust-android-32bit.apk`** (32-bit `armeabi-v7a` / `x86`).
 
 
 ---
@@ -54,7 +54,15 @@ RoslynRust is an independent project and is not affiliated with LINQPad or its a
 
 ## Download & quick start
 
-1. Download **`RoslynRust.exe`** (Windows x64) or **`RoslynRust.apk`** (Android 6.0+, `arm64-v8a` / `x86_64`) from the [GitHub Releases](https://github.com/mehran-ghanizadeh/RoslynRust/releases) page.
+1. Download the file for your platform from the [GitHub Releases](https://github.com/mehran-ghanizadeh/RoslynRust/releases) page:
+
+   | Platform | File |
+   | --- | --- |
+   | Windows x64 | [`RoslynRust.exe`](https://github.com/mehran-ghanizadeh/RoslynRust/releases/download/v1.0.0/RoslynRust.exe) |
+   | Windows x86 (32-bit) | [`RoslynRust-win-x86.exe`](https://github.com/mehran-ghanizadeh/RoslynRust/releases/download/v1.0.0/RoslynRust-win-x86.exe) |
+   | Linux x64 (Ubuntu 22.04 or newer) | [`RoslynRust-linux-x64`](https://github.com/mehran-ghanizadeh/RoslynRust/releases/download/v1.0.0/RoslynRust-linux-x64) |
+   | Android 6.0+, 64-bit (`arm64-v8a` / `x86_64`) | [`RoslynRust.apk`](https://github.com/mehran-ghanizadeh/RoslynRust/releases/download/v1.0.0/RoslynRust.apk) |
+   | Android 6.0+, 32-bit (`armeabi-v7a` / `x86`) | [`RoslynRust-android-32bit.apk`](https://github.com/mehran-ghanizadeh/RoslynRust/releases/download/v1.0.0/RoslynRust-android-32bit.apk) |
 2. Put it anywhere and double-click it. No installer and no .NET runtime are required.
 3. On the very first start the embedded .NET host is extracted once (see [Single-file self-contained distribution](#single-file-self-contained-distribution)); later starts reuse it.
 4. Type some C#, for example:
@@ -69,7 +77,9 @@ RoslynRust is an independent project and is not affiliated with LINQPad or its a
 
 You can also open `.csx` / `.cs` files by passing them on the command line or dropping them onto the window (on Android, open `.csx` files directly from any file manager or via **File → Open…**).
 
-For **Android**, sideload `RoslynRust.apk` (or install via `adb install -r RoslynRust.apk`) — the .NET 10 runtime, Roslyn compiler, SQLite native libraries, and Northwind sample database are all bundled inside the APK.
+For **Linux**, make the download executable and start it from a terminal or file manager: `chmod +x RoslynRust-linux-x64 && ./RoslynRust-linux-x64`. It needs a graphical X11 or Wayland session and the usual desktop libraries (`libxcb1`, `libxkbcommon0`, `libxkbcommon-x11-0`); on Ubuntu install any missing ones with `sudo apt install libxcb1 libxkbcommon0 libxkbcommon-x11-0`. Settings are stored in `$XDG_CONFIG_HOME/RoslynRust/` (default `~/.config/RoslynRust/`).
+
+For **Android**, sideload `RoslynRust.apk` (64-bit devices) or `RoslynRust-android-32bit.apk` (32-bit devices), or install via `adb install -r <file>.apk` — the .NET 10 runtime, Roslyn compiler, SQLite native libraries, and Northwind sample database are all bundled inside the APK.
 
 ---
 
@@ -199,8 +209,8 @@ Available from the **Help** menu:
 
 ### Single-file self-contained distribution
 
-- `RoslynRust.exe` embeds a compressed archive containing a **self-contained win-x64 publish of `RoslynRust.Core.Host`** (including the .NET 10 runtime and native SQLite) and `northwind.db`.
-- On first launch the archive is extracted to **`%LOCALAPPDATA%\RoslynRust\bundled-host\<hash>\`**. Extraction happens in a temporary folder and is marked complete with a `.ready` file before being moved into place, so interrupted or concurrent launches never leave a broken cache.
+- `RoslynRust.exe`, `RoslynRust-win-x86.exe` and `RoslynRust-linux-x64` each embed a compressed archive containing a **self-contained publish of `RoslynRust.Core.Host`** for that platform (`win-x64`, `win-x86` or `linux-x64`, including the .NET 10 runtime and native SQLite) and `northwind.db`.
+- On first launch the archive is extracted to **`%LOCALAPPDATA%\RoslynRust\bundled-host\<hash>\`** on Windows, or **`$XDG_CACHE_HOME/RoslynRust/bundled-host/<hash>/`** (default `~/.cache/RoslynRust/bundled-host/<hash>/`) on Linux. On Linux the extracted `RoslynRust.Core.Host` is marked executable. Extraction happens in a temporary folder and is marked complete with a `.ready` file before being moved into place, so interrupted or concurrent launches never leave a broken cache.
 - Later launches reuse the extracted host immediately.
 - A `host\RoslynRust.Core.Host.exe` (or `RoslynRust.Core.Host.exe`) placed next to the IDE executable takes priority, which is how the portable folder layout works.
 - **No .NET 10 installation is required** to run the release executable.
@@ -302,6 +312,8 @@ Available from the **Help** menu:
 | `RoslynRust.Core.Host/Assets/northwind.db` | Northwind sample database |
 | `publish-portable.ps1` | Builds the portable folder + zip (`dist\RoslynRust-win-x64`) |
 | `publish-release.ps1` | Builds the single-file `D:\Release\RoslynRust.exe` |
+| `publish-linux.sh` | Builds the single-file Linux x64 `dist/RoslynRust-linux-x64` |
+| `.github/workflows/release-builds.yml` | GitHub Actions workflow that builds and publishes the Linux x64, Windows x86 and Android 32-bit releases |
 
 ---
 
@@ -354,6 +366,39 @@ dotnet build RoslynRust.Android\RoslynRust.Android.csproj -c Release -p:AndroidS
 ```
 
 Outputs `RoslynRust.Android\bin\Release\net10.0-android\com.MehranGhanizadeh.RoslynRust-Signed.apk`.
+
+For the 32-bit APK (`armeabi-v7a` + `x86`), add `-p:RoslynRustAndroid32Bit=true`:
+
+```powershell
+dotnet publish RoslynRust.Android\RoslynRust.Android.csproj -c Release -f net10.0-android -p:RoslynRustAndroid32Bit=true -p:AndroidPackageFormat=apk
+```
+
+### Linux release
+
+On Ubuntu 22.04 or newer (install the [GPUI Linux build dependencies](https://www.gpui.rs/) such as `libxcb1-dev`, `libxkbcommon-dev`, `libxkbcommon-x11-dev`, `libwayland-dev`, `libfontconfig1-dev`, plus the .NET 10 SDK, Rust and `zip`):
+
+```bash
+bash publish-linux.sh
+```
+
+Publishes the self-contained `linux-x64` host, packs it into an archive that preserves Unix permissions, builds the IDE in Release mode with `--features embedded-host`, writes `dist/RoslynRust-linux-x64`, and smoke-tests `--extract-host-only` / `--print-host-path`.
+
+### Windows x86 (32-bit) release
+
+```powershell
+dotnet publish RoslynRust.Core.Host\RoslynRust.Core.Host.csproj -c Release -r win-x86 --self-contained true -o dist\embedded-host-win-x86\host
+# zip dist\embedded-host-win-x86 (host\ + Assets\northwind.db) to dist\embedded-host-win-x86.zip
+rustup target add i686-pc-windows-msvc
+cd RoslynRust.Ide
+$env:ROSLYNRUST_EMBEDDED_HOST_ZIP = "..\dist\embedded-host-win-x86.zip"
+cargo build --release --target i686-pc-windows-msvc --features embedded-host
+```
+
+Produces `RoslynRust.Ide\target\i686-pc-windows-msvc\release\roslynrust-ide.exe` (rename to `RoslynRust-win-x86.exe`).
+
+### GitHub Actions release builds
+
+The **Release builds (Linux x64, Windows x86, Android 32-bit)** workflow (`.github/workflows/release-builds.yml`) can be started manually from the Actions tab. It builds `RoslynRust-linux-x64` on `ubuntu-22.04`, `RoslynRust-win-x86.exe` on `windows-latest`, and `RoslynRust-android-32bit.apk` on `ubuntu-latest`, and uploads them to the release tag given by the `release_tag` input (default `v1.0.0`).
 
 ### Headless host check
 
