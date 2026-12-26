@@ -1,0 +1,25 @@
+<Project>
+    <!-- https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management -->
+    <PropertyGroup>
+        <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    </PropertyGroup>
+    <ItemGroup>
+        <!-- In-memory C# compile/run. -->
+        <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.3.0" />
+        <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.3.0" />
+        <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Features" Version="5.3.0" />
+        <!-- Ships net10.0 reference assemblies as MetadataReferences; solves the empty
+             Assembly.Location problem (bundled assemblies have no on-disk path). -->
+        <PackageVersion Include="Basic.Reference.Assemblies.Net100" Version="1.8.8" />
+
+        <!-- NuGet restore for `#r "nuget: …"` directives. Protocol pulls in
+             Packaging/Frameworks/Versioning/Common transitively; Resolver adds the graph solver. -->
+        <PackageVersion Include="NuGet.Protocol" Version="6.14.3" />
+        <PackageVersion Include="NuGet.Resolver" Version="6.14.3" />
+
+        <!-- Bundled SQLite, so scripts can query embedded DBs like Northwind. -->
+        <PackageVersion Include="Microsoft.Data.Sqlite" Version="9.0.0" />
+        <!-- EF Core over SQLite: typed LINQ against the bundled Northwind DB (Util.Northwind()). -->
+        <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.0" />
+    </ItemGroup>
+</Project>
