@@ -2,7 +2,7 @@
 
 **A fast, native C# scripting IDE inspired by [LINQPad](https://www.linqpad.net/)** — a desktop scratchpad for writing and running C# scripts (`.csx`) with zero ceremony, rich `.Dump()` output, LINQ queries, NuGet packages and an integrated debugger.
 
-RoslynRust combines a **Rust + [GPUI](https://www.gpui.rs/) 0.3** desktop frontend with a **.NET 10 / Roslyn** scripting backend. The Windows release is a **single, self-contained `RoslynRust.exe`** that runs without installing .NET 10.
+RoslynRust combines a **Rust + [GPUI](https://www.gpui.rs/) 0.3** Windows desktop frontend and a **native .NET 10 for Android** mobile app on top of a shared **.NET 10 / Roslyn** scripting core (`RoslynRust.Core`). The Windows release ships as a **single, self-contained `RoslynRust.exe`** (no .NET install required), and the Android release ships as **`RoslynRust.apk`** (Android 6.0+).
 
 
 ---
@@ -24,6 +24,7 @@ RoslynRust combines a **Rust + [GPUI](https://www.gpui.rs/) 0.3** desktop fronte
   - [Themes and customization](#themes-and-customization)
   - [Samples](#samples)
   - [Single-file self-contained distribution](#single-file-self-contained-distribution)
+  - [Android app (RoslynRust.Android)](#android-app-roslynrustandroid)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Menus](#menus)
 - [Architecture](#architecture)
@@ -53,7 +54,7 @@ RoslynRust is an independent project and is not affiliated with LINQPad or its a
 
 ## Download & quick start
 
-1. Download **`RoslynRust.exe`** from the [GitHub Releases](https://github.com/mehran-ghanizadeh/RoslynRust/releases) page.
+1. Download **`RoslynRust.exe`** (Windows x64) or **`RoslynRust.apk`** (Android 6.0+, `arm64-v8a` / `x86_64`) from the [GitHub Releases](https://github.com/mehran-ghanizadeh/RoslynRust/releases) page.
 2. Put it anywhere and double-click it. No installer and no .NET runtime are required.
 3. On the very first start the embedded .NET host is extracted once (see [Single-file self-contained distribution](#single-file-self-contained-distribution)); later starts reuse it.
 4. Type some C#, for example:
@@ -66,7 +67,9 @@ RoslynRust is an independent project and is not affiliated with LINQPad or its a
 
 5. Press **F5** to run. Console output and dumps appear in the Output pane.
 
-You can also open `.csx` / `.cs` files by passing them on the command line or dropping them onto the window.
+You can also open `.csx` / `.cs` files by passing them on the command line or dropping them onto the window (on Android, open `.csx` files directly from any file manager or via **File → Open…**).
+
+For **Android**, sideload `RoslynRust.apk` (or install via `adb install -r RoslynRust.apk`) — the .NET 10 runtime, Roslyn compiler, SQLite native libraries, and Northwind sample database are all bundled inside the APK.
 
 ---
 
@@ -202,6 +205,16 @@ Available from the **Help** menu:
 - A `host\RoslynRust.Core.Host.exe` (or `RoslynRust.Core.Host.exe`) placed next to the IDE executable takes priority, which is how the portable folder layout works.
 - **No .NET 10 installation is required** to run the release executable.
 
+### Android app (RoslynRust.Android)
+
+`RoslynRust.Android` brings the full C# scripting workflow to Android phones and tablets (`net10.0-android`, API 23+ / Android 6.0+, `arm64-v8a` & `x86_64`) with a **100% native Android / AndroidX UI**:
+
+- **In-process Roslyn & .NET 10 runtime:** Runs `RoslynRust.Core` directly in-process with deferred background workspace initialization so the UI opens immediately, full `.csx` compilation/execution, `#r "nuget: ..."` on-device package restore, bundled `libe_sqlite3.so`, and the embedded Northwind SQLite database (`Util.Northwind()`).
+- **Native code editor & Cascadia Code:** Real Android `EditText` (native IME, touch selection handles, magnifier, clipboard) with bundled `CascadiaCode-Regular.ttf`, IME-safe debounced C# syntax highlighting, pixel-exact `EditText.Layout`-synchronized line-number & breakpoint gutter, Roslyn diagnostic underlines, Undo/Redo, Find & Replace, Go to Line, Word Wrap, Zoom, IntelliSense autocomplete popup, QuickInfo hover, Format Document, and Paste As JSON/XML to C#.
+- **10 themes & custom themed chrome:** All 10 themes from the desktop IDE (`VS Dark+`, `Monokai`, `One Dark Pro`, `Dracula`, `Blazer`, `QB64 Super Dark Blue`, `Nord`, `Ubuntu`, `VS Blue`, `VS Light`) applied across custom themed dropdown menus, custom themed dialogs (Options, NuGet Browser, Imports & References, About, Create GUID, `Util.Input` / `MessageBox`), toolbar icons, and status/navigation bars.
+- **Mobile ergonomics & sensor-aware layout:** Toggleable scrollable **Virtual Programming Keyboard Bar** (`Tab`, IntelliSense `⚡`, brackets, operators, `=>`, cursor arrows, `Home`/`End`), multi-tab bar (`Scrollable` / `Wrapped` / `Hidden`), draggable splitter with grip handle, **Input/Output Position** (`According to Sensor` — bottom in portrait, right side in landscape — or fixed `Bottom` / `Right side`), and full **Android 15/16 edge-to-edge & IME `WindowInsetsCompat`** support.
+- **Rich output, debugger & Storage Access Framework:** 4-tab Input/Output pane (`Output`, `Problems`, `Locals`, `Stdin`) with structured `.Dump()` tables and expandable object/list trees, flicker-free live base64 PNG replacement (`Analog Clock.csx`), breakpoint debugging (`Debug`, `Continue`, `Stop`, `Locals`), Storage Access Framework Open/Save, and native CSV & multi-sheet Excel (`.xlsx`) export.
+
 ---
 
 ## Keyboard shortcuts
@@ -272,6 +285,7 @@ Available from the **Help** menu:
 
 - **`RoslynRust.Ide`** (Rust, GPUI) owns all UI: the editor, syntax highlighting, tabs, menus, dialogs, scrollbars, rendering of structured dumps, Markdown and images, and CSV/XLSX export. It starts the host as a child process without a console window and talks to it over stdin/stdout using newline-delimited JSON-RPC 2.0.
 - **`RoslynRust.Core.Host`** (.NET 10) is a small console process that dispatches JSON-RPC requests to the core library and forwards script output, dumps, input requests and debug events back to the IDE.
+- **`RoslynRust.Android`** (.NET 10 for Android) hosts a native Android/AndroidX UI directly on top of **`RoslynRust.Core`** in-process (no IPC bridge), bundling SQLite (`libe_sqlite3.so`), `northwind.db`, and `CascadiaCode-Regular.ttf` inside `RoslynRust.apk`.
 - **`RoslynRust.Core`** (.NET) contains the Roslyn workspace services (diagnostics, completion, hover, formatting), the script runner, the `.Dump()` serializer, the debug instrumenter, the NuGet resolver and the Northwind EF Core model.
 - Host lookup order: a host next to the IDE executable → the embedded host (single-file release) → development build outputs → `dotnet run` as a last resort.
 
@@ -281,7 +295,8 @@ Available from the **Help** menu:
 
 | Path | Description |
 | --- | --- |
-| `RoslynRust.Ide/` | Rust + GPUI desktop IDE (this is the app released as `RoslynRust.exe`) |
+| `RoslynRust.Ide/` | Rust + GPUI desktop IDE (released as `RoslynRust.exe`) |
+| `RoslynRust.Android/` | Native `.NET 10 for Android` mobile IDE (released as `RoslynRust.apk`) |
 | `RoslynRust.Core/` | .NET Roslyn scripting core (compiler, runner, dumps, debugger, NuGet) |
 | `RoslynRust.Core.Host/` | .NET 10 JSON-RPC host process used by the IDE |
 | `RoslynRust.Core.Host/Assets/northwind.db` | Northwind sample database |
@@ -329,6 +344,16 @@ powershell -ExecutionPolicy Bypass -File .\publish-release.ps1
 ```
 
 Publishes the self-contained host, packs it into an archive, builds the IDE in Release mode with `--features embedded-host`, and copies the result to `D:\Release\RoslynRust.exe`.
+
+### Android APK build
+
+Requires the `.NET 10` `android` workload, Android SDK (API 35/36), and JDK 17:
+
+```powershell
+dotnet build RoslynRust.Android\RoslynRust.Android.csproj -c Release -p:AndroidSdkDirectory="<path-to-android-sdk>"
+```
+
+Outputs `RoslynRust.Android\bin\Release\net10.0-android\com.MehranGhanizadeh.RoslynRust-Signed.apk`.
 
 ### Headless host check
 

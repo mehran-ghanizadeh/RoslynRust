@@ -21,5 +21,10 @@
         <PackageVersion Include="Microsoft.Data.Sqlite" Version="9.0.0" />
         <!-- EF Core over SQLite: typed LINQ against the bundled Northwind DB (Util.Northwind()). -->
         <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.0" />
+
+        <!-- Native AndroidX UI libraries for RoslynRust.Android -->
+        <PackageVersion Include="Xamarin.AndroidX.AppCompat" Version="1.8.0" />
+        <PackageVersion Include="Xamarin.AndroidX.RecyclerView" Version="1.4.0.6" />
+        <PackageVersion Include="Xamarin.AndroidX.Core.SplashScreen" Version="1.0.1.15" />
     </ItemGroup>
 </Project>
