@@ -83,14 +83,17 @@ jobs:
           export HOME="$work/home" XDG_CACHE_HOME="$work/home/.cache"
           mkdir -p "$HOME"
           export DOTNET_ROOT=""
-          # Drop every PATH entry that contains a dotnet executable (runner images ship /usr/bin/dotnet).
-          clean_path=""
-          IFS=: read -ra path_parts <<< "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-          for d in "${path_parts[@]}"; do
-            [ -e "$d/dotnet" ] && continue
-            clean_path="${clean_path:+$clean_path:}$d"
+          # Build a private bin dir of symlinks to the system tools, leaving dotnet out.
+          mkdir -p "$work/nodotnet-bin"
+          for d in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin; do
+            [ -d "$d" ] || continue
+            for f in "$d"/*; do
+              b="$(basename "$f")"
+              [ "$b" = "dotnet" ] && continue
+              [ -e "$work/nodotnet-bin/$b" ] || ln -s "$f" "$work/nodotnet-bin/$b"
+            done
           done
-          export PATH="$clean_path"
+          export PATH="$work/nodotnet-bin"
           if command -v dotnet >/dev/null 2>&1; then echo "dotnet unexpectedly on PATH"; exit 1; fi
           host="$(./RoslynRust-linux-x64 --extract-host-only)"
           echo "extracted host: $host"
@@ -133,8 +136,10 @@ jobs:
 
       - name: Build 32-bit Release APK
         run: |
+          # Pass the RID list through the environment: the dotnet CLI splits -p: values on ';'.
+          export RuntimeIdentifiers='android-arm;android-x86'
           dotnet publish RoslynRust.Android/RoslynRust.Android.csproj -c Release -f net10.0-android \
-            -p:RuntimeIdentifiers=android-arm%3Bandroid-x86 -p:AndroidPackageFormat=apk
+            -p:AndroidPackageFormat=apk
 
       - name: Verify APK contents
         run: |
