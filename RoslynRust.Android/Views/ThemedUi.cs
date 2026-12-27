@@ -132,11 +132,18 @@ public static class ThemedUi
         IReadOnlyList<MenuEntry>? SubItems = null);
 
     // ---- Cascading themed menus -------------------------------------------------------------
-    // One menu session: the root dropdown plus any cascaded submenu popups. The parent popup stays
-    // open while a submenu is shown (desktop behaviour); picking a leaf or tapping outside closes all.
+    // One menu session = ONE full-window, transparent PopupWindow attached to the Activity window.
+    // The root dropdown and every cascaded submenu are child views of that single overlay, positioned
+    // absolutely. This avoids nesting PopupWindows (a PopupWindow cannot be anchored to a view that
+    // lives inside another PopupWindow: WindowManager.BadTokenException -> crash), and because all
+    // levels share one window, tapping a submenu never counts as an "outside touch" that would
+    // dismiss the parent. The parent popup stays open while a submenu is shown (desktop behaviour);
+    // picking a leaf, tapping outside any card, or pressing Back closes everything.
     private sealed class MenuSession
     {
-        public readonly List<PopupWindow> Popups = new();
+        public PopupWindow? Popup;
+        public FrameLayout? Overlay;
+        public readonly List<View> Outers = new();
         public readonly List<View> Cards = new();
         public readonly List<View?> HighlightedRows = new();
         public View? TopAnchor;
@@ -157,10 +164,7 @@ public static class ThemedUi
         if (s == null || s.Closing) return;
         s.Closing = true;
         _menuSession = null;
-        for (int i = s.Popups.Count - 1; i >= 0; i--)
-        {
-            try { if (s.Popups[i].IsShowing) s.Popups[i].Dismiss(); } catch { }
-        }
+        try { if (s.Popup != null && s.Popup.IsShowing) s.Popup.Dismiss(); } catch { }
         RestoreTopAnchor(s);
     }
 
@@ -175,12 +179,12 @@ public static class ThemedUi
 
     private static void CloseSubmenusFrom(MenuSession s, int level)
     {
-        for (int i = s.Popups.Count - 1; i >= level; i--)
+        for (int i = s.Outers.Count - 1; i >= level && i >= 0; i--)
         {
-            var p = s.Popups[i];
-            s.Popups.RemoveAt(i);
-            s.Cards.RemoveAt(i);
-            try { if (p.IsShowing) p.Dismiss(); } catch { }
+            var outer = s.Outers[i];
+            s.Outers.RemoveAt(i);
+            if (i < s.Cards.Count) s.Cards.RemoveAt(i);
+            try { s.Overlay?.RemoveView(outer); } catch { }
         }
         for (int i = s.HighlightedRows.Count - 1; i >= level - 1 && i >= 0; i--)
         {
@@ -188,6 +192,45 @@ public static class ThemedUi
             if (row != null) row.Background = MakeFlatPressable(s.Ctx, s.Theme.AccentSoft, 4f);
             s.HighlightedRows.RemoveAt(i);
         }
+    }
+
+    /// <summary>The Activity window's decor view: a valid application window token for the menu overlay.</summary>
+    private static View ActivityTokenView(Context ctx, View fallback)
+    {
+        Context? c = ctx;
+        while (c != null)
+        {
+            if (c is Activity a && a.Window?.DecorView != null) return a.Window.DecorView;
+            c = (c as ContextWrapper)?.BaseContext;
+        }
+        return fallback.RootView ?? fallback;
+    }
+
+    private static bool IsActivityGone(Context ctx)
+    {
+        Context? c = ctx;
+        while (c != null)
+        {
+            if (c is Activity a) return a.IsFinishing || a.IsDestroyed;
+            c = (c as ContextWrapper)?.BaseContext;
+        }
+        return false;
+    }
+
+    /// <summary>Converts a view's on-screen position into coordinates inside the overlay.</summary>
+    private static int[] LocationInOverlay(MenuSession s, View v)
+    {
+        int[] loc = new int[2];
+        v.GetLocationOnScreen(loc);
+        var overlay = s.Overlay;
+        if (overlay != null)
+        {
+            int[] ov = new int[2];
+            overlay.GetLocationOnScreen(ov);
+            loc[0] -= ov[0];
+            loc[1] -= ov[1];
+        }
+        return loc;
     }
 
     private static Drawable MakeMenuRowHighlight(Context ctx, AppTheme theme)
@@ -222,6 +265,8 @@ public static class ThemedUi
         outer.SetPadding(shadowPad, shadowPad, shadowPad, shadowPad);
         outer.SetClipChildren(false);
         outer.SetClipToPadding(false);
+        // Swallow taps on the card (and its shadow gutter) so they don't reach the overlay and close the menu.
+        outer.Clickable = true;
         outer.AddView(card, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
         return (outer, list, shadowPad);
     }
@@ -229,6 +274,8 @@ public static class ThemedUi
     public static void ShowThemedMenu(Context ctx, View anchor, AppTheme theme, IReadOnlyList<MenuEntry> items)
     {
         CloseMenuSession();
+        if (IsActivityGone(ctx)) return;
+
         var s = new MenuSession { Ctx = ctx, Theme = theme };
         _menuSession = s;
 
@@ -237,13 +284,89 @@ public static class ThemedUi
         s.TopAnchorBackground = anchor.Background;
         anchor.Background = MakeMenuRowHighlight(ctx, theme);
 
-        var popup = BuildMenuLevel(s, 0, items);
-        s.Popups.Add(popup.Popup);
-        s.Cards.Add(popup.Card);
-        popup.Popup.ShowAsDropDown(anchor, -popup.ShadowPad, -popup.ShadowPad + Dp(ctx, 1));
+        var overlay = new FrameLayout(ctx);
+        overlay.SetClipChildren(false);
+        overlay.SetClipToPadding(false);
+        overlay.Clickable = true;
+        // A tap anywhere outside the menu cards closes the whole session.
+        overlay.Click += (_, __) =>
+        {
+            if (!s.Closing && ReferenceEquals(_menuSession, s)) CloseMenuSession();
+        };
+        s.Overlay = overlay;
+
+        var popup = new PopupWindow(overlay, ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent, true)
+        {
+            OutsideTouchable = true,
+            ClippingEnabled = false
+        };
+        popup.SetBackgroundDrawable(new ColorDrawable(Color.Transparent));
+        popup.DismissEvent += (_, __) =>
+        {
+            // Back button / external dismiss: clear the session and the top-level highlight.
+            if (s.Closing) return;
+            s.Closing = true;
+            if (ReferenceEquals(_menuSession, s)) _menuSession = null;
+            RestoreTopAnchor(s);
+        };
+        s.Popup = popup;
+
+        var built = BuildMenuLevel(s, 0, items);
+        built.Outer.Visibility = ViewStates.Invisible; // shown once positioned
+        s.Outers.Add(built.Outer);
+        s.Cards.Add(built.Card);
+        overlay.AddView(built.Outer, new FrameLayout.LayoutParams(built.OuterW, built.OuterH));
+
+        try
+        {
+            popup.ShowAtLocation(ActivityTokenView(ctx, anchor), GravityFlags.NoGravity | GravityFlags.Left | GravityFlags.Top, 0, 0);
+        }
+        catch
+        {
+            CloseMenuSession();
+            return;
+        }
+
+        void PlaceRoot()
+        {
+            if (s.Closing || !ReferenceEquals(_menuSession, s)) return;
+            PositionRoot(s, built, anchor);
+            built.Outer.Visibility = ViewStates.Visible;
+        }
+        if (overlay.IsLaidOut) PlaceRoot();
+        else overlay.Post(PlaceRoot);
     }
 
-    private sealed record BuiltMenu(PopupWindow Popup, View Card, int ShadowPad, int OuterW, int OuterH);
+    /// <summary>Places the root dropdown exactly where ShowAsDropDown(anchor, -shadowPad, -shadowPad + 1dp) put it.</summary>
+    private static void PositionRoot(MenuSession s, BuiltMenu built, View anchor)
+    {
+        var ctx = s.Ctx;
+        int shadowPad = built.ShadowPad;
+        int[] a = LocationInOverlay(s, anchor);
+        int overlayW = s.Overlay?.Width ?? (ctx.Resources?.DisplayMetrics?.WidthPixels ?? 1080);
+        int overlayH = s.Overlay?.Height ?? (ctx.Resources?.DisplayMetrics?.HeightPixels ?? 1920);
+
+        int x = a[0] - shadowPad;
+        int y = a[1] + anchor.Height - shadowPad + Dp(ctx, 1);
+        // Not enough room below: drop the menu above the anchor instead (ShowAsDropDown behaviour).
+        if (y + built.OuterH > overlayH && a[1] - built.OuterH + shadowPad >= 0)
+            y = a[1] - built.OuterH + shadowPad;
+
+        x = Math.Clamp(x, 0, Math.Max(0, overlayW - built.OuterW));
+        y = Math.Clamp(y, 0, Math.Max(0, overlayH - built.OuterH));
+        PlaceOuter(built.Outer, x, y);
+    }
+
+    private static void PlaceOuter(View outer, int x, int y)
+    {
+        var lp = outer.LayoutParameters as FrameLayout.LayoutParams ?? new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent);
+        lp.Gravity = GravityFlags.Left | GravityFlags.Top;
+        lp.LeftMargin = x;
+        lp.TopMargin = y;
+        outer.LayoutParameters = lp;
+    }
+
+    private sealed record BuiltMenu(FrameLayout Outer, View Card, int ShadowPad, int OuterW, int OuterH);
 
     private static BuiltMenu BuildMenuLevel(MenuSession s, int level, IReadOnlyList<MenuEntry> items)
     {
@@ -252,34 +375,7 @@ public static class ThemedUi
         var (outer, list, shadowPad) = BuildMenuCard(ctx, theme);
         var card = outer.GetChildAt(0)!;
 
-        bool isRoot = level == 0;
         int outerW = Dp(ctx, MenuWidthDp + 6) + shadowPad * 2;
-        var popup = new PopupWindow(outer, outerW, ViewGroup.LayoutParams.WrapContent, isRoot)
-        {
-            OutsideTouchable = true,
-            Elevation = Dp(ctx, 8),
-            ClippingEnabled = false
-        };
-        popup.SetBackgroundDrawable(new ColorDrawable(Color.Transparent));
-        if (!isRoot)
-        {
-            popup.Touchable = true;
-            popup.Focusable = false;
-        }
-
-        popup.DismissEvent += (_, __) =>
-        {
-            if (s.Closing) return;
-            if (level == 0)
-            {
-                // Root dismissed (outside tap / Back): close everything and clear the top-level highlight.
-                if (ReferenceEquals(_menuSession, s)) CloseMenuSession();
-            }
-            else if (s.Popups.Contains(popup))
-            {
-                CloseSubmenusFrom(s, level);
-            }
-        };
 
         foreach (var entry in items)
         {
@@ -357,26 +453,22 @@ public static class ThemedUi
         outer.Measure(
             View.MeasureSpec.MakeMeasureSpec(outerW, MeasureSpecMode.Exactly),
             View.MeasureSpec.MakeMeasureSpec(maxH, MeasureSpecMode.AtMost));
-        int outerH = outer.MeasuredHeight;
-        if (outerH >= maxH)
-        {
-            popup.Height = maxH;
-            outerH = maxH;
-        }
-        return new BuiltMenu(popup, card, shadowPad, outerW, outerH);
+        int outerH = Math.Min(outer.MeasuredHeight, maxH);
+        return new BuiltMenu(outer, card, shadowPad, outerW, outerH);
     }
 
     private static void OpenSubmenu(MenuSession s, int level, IReadOnlyList<MenuEntry> items, View parentRow, View parentCard)
     {
         var ctx = s.Ctx;
+        var overlay = s.Overlay;
+        if (overlay == null) return;
         var built = BuildMenuLevel(s, level, items);
-        var dm = ctx.Resources!.DisplayMetrics!;
-        int screenW = dm.WidthPixels, screenH = dm.HeightPixels;
 
-        int[] cardLoc = new int[2];
-        parentCard.GetLocationOnScreen(cardLoc);
-        int[] rowLoc = new int[2];
-        parentRow.GetLocationOnScreen(rowLoc);
+        int overlayW = overlay.Width > 0 ? overlay.Width : (ctx.Resources?.DisplayMetrics?.WidthPixels ?? 1080);
+        int overlayH = overlay.Height > 0 ? overlay.Height : (ctx.Resources?.DisplayMetrics?.HeightPixels ?? 1920);
+
+        int[] cardLoc = LocationInOverlay(s, parentCard);
+        int[] rowLoc = LocationInOverlay(s, parentRow);
 
         int shadowPad = built.ShadowPad;
         int cardW = built.OuterW - shadowPad * 2;
@@ -384,19 +476,22 @@ public static class ThemedUi
 
         // Prefer the right side of the parent card; flip to the left when it would not fit.
         int cardX = cardLoc[0] + parentCard.Width - overlap;
-        if (cardX + cardW > screenW - Dp(ctx, 2))
+        if (cardX + cardW > overlayW - Dp(ctx, 2))
             cardX = cardLoc[0] - cardW + overlap;
-        cardX = Math.Clamp(cardX, Dp(ctx, 2), Math.Max(Dp(ctx, 2), screenW - cardW - Dp(ctx, 2)));
+        cardX = Math.Clamp(cardX, Dp(ctx, 2), Math.Max(Dp(ctx, 2), overlayW - cardW - Dp(ctx, 2)));
 
         int cardY = rowLoc[1] - Dp(ctx, 4);
         int cardH = built.OuterH - shadowPad * 2;
-        if (cardY + cardH > screenH - Dp(ctx, 2))
-            cardY = screenH - Dp(ctx, 2) - cardH;
+        if (cardY + cardH > overlayH - Dp(ctx, 2))
+            cardY = overlayH - Dp(ctx, 2) - cardH;
         cardY = Math.Max(Dp(ctx, 2), cardY);
 
-        s.Popups.Add(built.Popup);
+        s.Outers.Add(built.Outer);
         s.Cards.Add(built.Card);
-        built.Popup.ShowAtLocation(parentRow, GravityFlags.NoGravity | GravityFlags.Left | GravityFlags.Top, cardX - shadowPad, cardY - shadowPad);
+        var lp = new FrameLayout.LayoutParams(built.OuterW, built.OuterH) { Gravity = GravityFlags.Left | GravityFlags.Top };
+        lp.LeftMargin = cardX - shadowPad;
+        lp.TopMargin = cardY - shadowPad;
+        overlay.AddView(built.Outer, lp);
     }
 
     public sealed record DialogAction(string Label, Action<Dialog> OnClick, bool IsAccent = false);
