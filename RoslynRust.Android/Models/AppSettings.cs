@@ -9,7 +9,7 @@ public enum TabsBarMode { Scrollable, Wrapped, Hidden }
 public sealed class AppSettings
 {
     public string ThemeName { get; set; } = "VS Dark+";
-    public float EditorFontSizeSp { get; set; } = 13.5f;
+    public float EditorFontSizeSp { get; set; } = 13f;
     public float OutputFontSizeSp { get; set; } = 12.5f;
     public bool ShowLineNumbers { get; set; } = true;
     public bool WordWrap { get; set; } = false;

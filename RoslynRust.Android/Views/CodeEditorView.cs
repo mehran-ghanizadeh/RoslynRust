@@ -108,8 +108,9 @@ public sealed class CodeEditorView : LinearLayout
                 ViewGroup.LayoutParams.MatchParent)
         };
         _editText.SetHorizontallyScrolling(!_wordWrap);
-        _editText.SetPadding(Dp(10), Dp(6), Dp(18), Dp(64));
-        _editText.SetLineSpacing(0f, 1.28f);
+        _editText.SetIncludeFontPadding(false);
+        _editText.SetPadding(Dp(4), Dp(3), Dp(12), Dp(48));
+        _editText.SetLineSpacing(0f, 1.0f);
         _editText.ImeOptions = global::Android.Views.InputMethods.ImeAction.None |
                                (global::Android.Views.InputMethods.ImeAction)global::Android.Views.InputMethods.ImeFlags.NoExtractUi;
 
@@ -118,7 +119,7 @@ public sealed class CodeEditorView : LinearLayout
         _editText.LayoutChange += (_, __) => SyncGutter();
 
         _hScroll.AddView(_editText);
-        _row.AddView(_gutter, new LinearLayout.LayoutParams(Dp(50), ViewGroup.LayoutParams.MatchParent));
+        _row.AddView(_gutter, new LinearLayout.LayoutParams(Dp(44), ViewGroup.LayoutParams.MatchParent));
         _row.AddView(_hScroll, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, 1f));
         _vScroll.AddView(_row);
         AddView(_vScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
@@ -404,7 +405,7 @@ public sealed class CodeEditorView : LinearLayout
         var container = new LinearLayout(Context!) { Orientation = Orientation.Vertical };
         var bg = new GradientDrawable();
         bg.SetColor(_theme.Surface);
-        bg.SetStroke(Math.Max(1, Dp(1)), _theme.Border);
+        bg.SetStroke(ThemedUi.Hairline(Context!), _theme.Border);
         bg.SetCornerRadius(Dp(6));
         container.Background = bg;
         container.Elevation = Dp(8);
@@ -712,7 +713,7 @@ public sealed class CodeEditorView : LinearLayout
                         canvas.DrawRect(0, top, Width - 1, bottom, _curLineBgPaint);
 
                     if (_breakpoints.Contains(logical))
-                        canvas.DrawCircle(d * 8.5f, cy, d * 4.5f, _bpPaint);
+                        canvas.DrawCircle(d * 9f, cy, d * 4.5f, _bpPaint);
 
                     if (_pausedLine == logical)
                     {
@@ -732,7 +733,7 @@ public sealed class CodeEditorView : LinearLayout
                     }
 
                     var paint = logical == _currentLine ? _curNumPaint : _numPaint;
-                    canvas.DrawText(logical.ToString(), Width - d * 6f, baseline, paint);
+                    canvas.DrawText(logical.ToString(), Width - d * 5f, baseline, paint);
                 }
 
                 int nextNl = text.IndexOf('\n', offset);
@@ -768,7 +769,7 @@ public sealed class CodeEditorView : LinearLayout
                 Orientation = Orientation.Horizontal,
                 Background = ThemedUi.MakeFlatPressable(_ctx, _theme.AccentSoft, 2f)
             };
-            row.SetPadding(p8, p5, p8, p5);
+            row.SetPadding(p8, ThemedUi.Dp(_ctx, 3), p8, ThemedUi.Dp(_ctx, 3));
             row.SetGravity(GravityFlags.CenterVertical);
 
             string badge = item.Kind switch
@@ -790,12 +791,12 @@ public sealed class CodeEditorView : LinearLayout
                 _ => _theme.TextMuted
             };
 
-            var tvBadge = new TextView(_ctx) { Text = badge, Typeface = _font, Gravity = GravityFlags.Center };
+            var tvBadge = ThemedUi.Compact(new TextView(_ctx) { Text = badge, Typeface = _font, Gravity = GravityFlags.Center });
             tvBadge.SetTextSize(ComplexUnitType.Sp, 11f);
             tvBadge.SetTextColor(badgeColor);
             row.AddView(tvBadge, new LinearLayout.LayoutParams(ThemedUi.Dp(_ctx, 20), ViewGroup.LayoutParams.WrapContent));
 
-            var tvLabel = new TextView(_ctx) { Text = item.Label, Typeface = _font };
+            var tvLabel = ThemedUi.Compact(new TextView(_ctx) { Text = item.Label, Typeface = _font });
             tvLabel.SetTextSize(ComplexUnitType.Sp, 12.5f);
             tvLabel.SetTextColor(_theme.Text);
             tvLabel.SetSingleLine(true);

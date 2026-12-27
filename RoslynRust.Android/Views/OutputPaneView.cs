@@ -74,7 +74,7 @@ public sealed class OutputPaneView : LinearLayout
 
         _headerBar = new LinearLayout(context) { Orientation = Orientation.Horizontal };
         _headerBar.SetGravity(GravityFlags.CenterVertical);
-        _headerBar.SetPadding(Dp(4), Dp(2), Dp(4), 0);
+        _headerBar.SetPadding(Dp(2), Dp(2), Dp(4), Dp(2));
 
         _tabOutput = MakeTabButton(context, "Output", PaneTab.Output);
         _tabProblems = MakeTabButton(context, "Problems", PaneTab.Problems);
@@ -115,17 +115,17 @@ public sealed class OutputPaneView : LinearLayout
         _body = new FrameLayout(context);
 
         _outputStack = new LinearLayout(context) { Orientation = Orientation.Vertical };
-        _outputStack.SetPadding(Dp(8), Dp(6), Dp(8), Dp(14));
+        _outputStack.SetPadding(Dp(6), Dp(4), Dp(6), Dp(10));
         _outputScroll = new ScrollView(context) { FillViewport = true };
         _outputScroll.AddView(_outputStack);
 
         _problemsStack = new LinearLayout(context) { Orientation = Orientation.Vertical };
-        _problemsStack.SetPadding(Dp(6), Dp(4), Dp(6), Dp(10));
+        _problemsStack.SetPadding(Dp(4), Dp(2), Dp(4), Dp(6));
         _problemsScroll = new ScrollView(context) { FillViewport = true, Visibility = ViewStates.Gone };
         _problemsScroll.AddView(_problemsStack);
 
         _localsStack = new LinearLayout(context) { Orientation = Orientation.Vertical };
-        _localsStack.SetPadding(Dp(8), Dp(6), Dp(8), Dp(14));
+        _localsStack.SetPadding(Dp(6), Dp(4), Dp(6), Dp(10));
         _localsScroll = new ScrollView(context) { FillViewport = true, Visibility = ViewStates.Gone };
         _localsScroll.AddView(_localsStack);
 
@@ -137,7 +137,8 @@ public sealed class OutputPaneView : LinearLayout
             Background = null,
             Visibility = ViewStates.Gone
         };
-        _stdinEdit.SetPadding(Dp(8), Dp(6), Dp(8), Dp(8));
+        _stdinEdit.SetIncludeFontPadding(false);
+        _stdinEdit.SetPadding(Dp(6), Dp(4), Dp(6), Dp(6));
 
         _body.AddView(_outputScroll);
         _body.AddView(_problemsScroll);
@@ -216,11 +217,12 @@ public sealed class OutputPaneView : LinearLayout
         }
         else
         {
-            var tv = new TextView(Context!) { Text = text, Typeface = _codeFont };
+            var tv = ThemedUi.Compact(new TextView(Context!) { Text = text, Typeface = _codeFont });
             tv.SetTextSize(ComplexUnitType.Sp, _fontSizeSp);
             tv.SetTextColor(isError ? _theme.Error : _theme.Text);
             tv.SetTextIsSelectable(true);
             _outputStack.AddView(tv);
+            ThemedUi.CompactTree(tv);
             _lastTextBlock = isError ? null : tv;
         }
         ScrollOutputToBottom();
@@ -243,6 +245,7 @@ public sealed class OutputPaneView : LinearLayout
         var lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);
         lp.SetMargins(0, Dp(3), 0, Dp(3));
         _outputStack.AddView(rendered, lp);
+        ThemedUi.CompactTree(rendered);
         ScrollOutputToBottom();
     }
 
@@ -302,7 +305,9 @@ public sealed class OutputPaneView : LinearLayout
         }
 
         slot.RemoveAllViews();
-        slot.AddView(RenderDumpNode(node, 0));
+        var slotView = RenderDumpNode(node, 0);
+        slot.AddView(slotView);
+        ThemedUi.CompactTree(slotView);
         if (created) ScrollOutputToBottom();
     }
 
@@ -320,6 +325,7 @@ public sealed class OutputPaneView : LinearLayout
             empty.SetTextSize(ComplexUnitType.Sp, _fontSizeSp);
             empty.SetPadding(Dp(6), Dp(6), Dp(6), Dp(6));
             _problemsStack.AddView(empty);
+            ThemedUi.CompactTree(empty);
             return;
         }
 
@@ -331,28 +337,29 @@ public sealed class OutputPaneView : LinearLayout
                 Clickable = true,
                 Background = ThemedUi.MakeFlatPressable(Context!, _theme.SurfaceAlt, 4f)
             };
-            row.SetPadding(Dp(6), Dp(6), Dp(6), Dp(6));
+            row.SetPadding(Dp(6), Dp(2), Dp(6), Dp(2));
             row.Click += (_, __) => ProblemLineClicked?.Invoke(d.Line);
 
-            var badge = new TextView(Context!)
+            var badge = ThemedUi.Compact(new TextView(Context!)
             {
                 Text = d.Severity == "error" ? "● " : "▲ ",
                 Typeface = _codeFont
-            };
+            });
             badge.SetTextColor(d.Severity == "error" ? _theme.Error : _theme.Warning);
             badge.SetTextSize(ComplexUnitType.Sp, _fontSizeSp);
 
-            var msg = new TextView(Context!)
+            var msg = ThemedUi.Compact(new TextView(Context!)
             {
                 Text = $"({d.Line},{d.Column}) {d.Id}: {d.Message}",
                 Typeface = _codeFont
-            };
+            });
             msg.SetTextColor(_theme.Text);
             msg.SetTextSize(ComplexUnitType.Sp, _fontSizeSp - 0.5f);
 
             row.AddView(badge);
             row.AddView(msg, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f));
             _problemsStack.AddView(row);
+            ThemedUi.CompactTree(row);
         }
     }
 
@@ -367,6 +374,7 @@ public sealed class OutputPaneView : LinearLayout
             empty.SetTextColor(_theme.TextMuted);
             empty.SetTextSize(ComplexUnitType.Sp, _fontSizeSp);
             _localsStack.AddView(empty);
+            ThemedUi.CompactTree(empty);
             return;
         }
 
@@ -376,6 +384,7 @@ public sealed class OutputPaneView : LinearLayout
             var lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);
             lp.SetMargins(0, Dp(2), 0, Dp(2));
             _localsStack.AddView(row, lp);
+            ThemedUi.CompactTree(row);
         }
     }
 
@@ -477,7 +486,7 @@ public sealed class OutputPaneView : LinearLayout
         var table = new TableLayout(ctx);
         var borderBg = new GradientDrawable();
         borderBg.SetColor(_theme.Surface);
-        borderBg.SetStroke(Math.Max(1, Dp(1)), _theme.Border);
+        borderBg.SetStroke(ThemedUi.Hairline(ctx), _theme.Border);
         borderBg.SetCornerRadius(Dp(4));
         table.Background = borderBg;
 
@@ -489,7 +498,8 @@ public sealed class OutputPaneView : LinearLayout
             var cell = new TextView(ctx) { Text = col, Typeface = Typeface.DefaultBold };
             cell.SetTextSize(ComplexUnitType.Sp, _fontSizeSp - 1f);
             cell.SetTextColor(_theme.Text);
-            cell.SetPadding(Dp(9), Dp(6), Dp(9), Dp(6));
+            ThemedUi.Compact(cell);
+            cell.SetPadding(Dp(5), Dp(2), Dp(5), Dp(2));
             headerRow.AddView(cell);
         }
         table.AddView(headerRow);
@@ -505,7 +515,8 @@ public sealed class OutputPaneView : LinearLayout
                 var cell = new TextView(ctx) { Text = SummarizeNode(cNode), Typeface = _codeFont };
                 cell.SetTextSize(ComplexUnitType.Sp, _fontSizeSp - 1f);
                 cell.SetTextColor(cNode.Kind == "null" ? _theme.TextMuted : _theme.Text);
-                cell.SetPadding(Dp(9), Dp(5), Dp(9), Dp(5));
+                ThemedUi.Compact(cell);
+                cell.SetPadding(Dp(5), Dp(2), Dp(5), Dp(2));
                 cell.SetMaxWidth(Dp(230));
                 tr.AddView(cell);
             }
@@ -526,7 +537,7 @@ public sealed class OutputPaneView : LinearLayout
         bg.SetStroke(1, _theme.Border);
         bg.SetCornerRadius(Dp(4));
         card.Background = bg;
-        card.SetPadding(Dp(7), Dp(5), Dp(7), Dp(5));
+        card.SetPadding(Dp(6), Dp(3), Dp(6), Dp(3));
 
         var fields = node.Fields ?? Array.Empty<DumpField>();
         bool expanded = depth == 0 && fields.Count <= 12;
@@ -540,7 +551,7 @@ public sealed class OutputPaneView : LinearLayout
             Orientation = Orientation.Vertical,
             Visibility = expanded ? ViewStates.Visible : ViewStates.Gone
         };
-        childrenBox.SetPadding(Dp(12), Dp(3), 0, 0);
+        childrenBox.SetPadding(Dp(10), Dp(1), 0, 0);
 
         void RefreshHeader()
         {
@@ -574,7 +585,7 @@ public sealed class OutputPaneView : LinearLayout
         bg.SetStroke(1, _theme.Border);
         bg.SetCornerRadius(Dp(4));
         card.Background = bg;
-        card.SetPadding(Dp(7), Dp(5), Dp(7), Dp(5));
+        card.SetPadding(Dp(6), Dp(3), Dp(6), Dp(3));
 
         var items = node.Items ?? Array.Empty<DumpNode>();
         bool expanded = depth == 0 && items.Count <= 15;
@@ -588,7 +599,7 @@ public sealed class OutputPaneView : LinearLayout
             Orientation = Orientation.Vertical,
             Visibility = expanded ? ViewStates.Visible : ViewStates.Gone
         };
-        childrenBox.SetPadding(Dp(12), Dp(3), 0, 0);
+        childrenBox.SetPadding(Dp(10), Dp(1), 0, 0);
 
         void RefreshHeader()
         {
@@ -645,9 +656,12 @@ public sealed class OutputPaneView : LinearLayout
 
     private TextView MakeTabButton(Context ctx, string title, PaneTab tab)
     {
-        var tv = new TextView(ctx) { Text = title, Clickable = true };
-        tv.SetTextSize(ComplexUnitType.Sp, 12f);
-        tv.SetPadding(Dp(10), Dp(6), Dp(10), Dp(6));
+        var tv = ThemedUi.Compact(new TextView(ctx) { Text = title, Clickable = true });
+        tv.SetTextSize(ComplexUnitType.Sp, 12.5f);
+        tv.SetPadding(Dp(9), Dp(4), Dp(9), Dp(4));
+        var tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent);
+        tlp.SetMargins(0, 0, Dp(4), 0);
+        tv.LayoutParameters = tlp;
         tv.Click += (_, __) => SelectTab(tab);
         return tv;
     }
@@ -656,7 +670,8 @@ public sealed class OutputPaneView : LinearLayout
     {
         var btn = new ImageButton(ctx) { ContentDescription = desc };
         btn.SetImageResource(resId);
-        btn.SetPadding(Dp(7), Dp(5), Dp(7), Dp(5));
+        ThemedUi.CompactIconButton(btn, 26, 22, 15);
+        btn.LayoutParameters = new LinearLayout.LayoutParams(Dp(26), Dp(22));
         btn.Click += (_, __) => onClick();
         return btn;
     }

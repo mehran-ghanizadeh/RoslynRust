@@ -176,12 +176,12 @@ public sealed class MainActivity : AppCompatActivity
         _menuScroll = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false };
         _menuBar = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         _menuBar.SetGravity(GravityFlags.CenterVertical);
-        _menuBar.SetPadding(Dp(6), Dp(2), Dp(6), Dp(2));
+        _menuBar.SetPadding(Dp(4), Dp(1), Dp(4), Dp(1));
 
         var appIcon = new ImageView(this);
         appIcon.SetImageResource(Resource.Drawable.icon);
-        var iconLp = new LinearLayout.LayoutParams(Dp(20), Dp(20));
-        iconLp.SetMargins(Dp(2), 0, Dp(6), 0);
+        var iconLp = new LinearLayout.LayoutParams(Dp(22), Dp(22));
+        iconLp.SetMargins(Dp(4), 0, Dp(8), 0);
         _menuBar.AddView(appIcon, iconLp);
 
         AddMenuButton("File", ShowFileMenu);
@@ -201,7 +201,7 @@ public sealed class MainActivity : AppCompatActivity
         _toolbarScroll = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false };
         _toolbarRow = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         _toolbarRow.SetGravity(GravityFlags.CenterVertical);
-        _toolbarRow.SetPadding(Dp(4), Dp(3), Dp(4), Dp(3));
+        _toolbarRow.SetPadding(Dp(2), Dp(4), Dp(2), Dp(4));
 
         _tbNew = AddToolbarIcon(Resource.Drawable.ic_new, "New", () => OpenNewTab($"Script{_untitledCounter++}.csx", "", dirty: false));
         _tbOpen = AddToolbarIcon(Resource.Drawable.ic_open, "Open", OpenFileViaSaf);
@@ -234,7 +234,7 @@ public sealed class MainActivity : AppCompatActivity
         // 3. Multi-Tab Document Bar (Scrollable / Wrapped / Hidden)
         _tabsOuter = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         _tabsOuter.SetGravity(GravityFlags.CenterVertical);
-        _tabsOuter.SetPadding(Dp(2), Dp(2), Dp(2), 0);
+        _tabsOuter.SetPadding(Dp(2), Dp(2), Dp(2), Dp(2));
 
         _tabsHScroll = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false };
         _tabsStrip = new LinearLayout(this) { Orientation = Orientation.Horizontal };
@@ -249,7 +249,8 @@ public sealed class MainActivity : AppCompatActivity
 
         _btnAddTab = new ImageButton(this) { ContentDescription = "New Tab" };
         _btnAddTab.SetImageResource(Resource.Drawable.ic_add);
-        _btnAddTab.SetPadding(Dp(8), Dp(5), Dp(8), Dp(5));
+        ThemedUi.CompactIconButton(_btnAddTab, 28, 24, 16);
+        _btnAddTab.LayoutParameters = new LinearLayout.LayoutParams(Dp(28), Dp(24));
         _btnAddTab.Click += (_, __) => OpenNewTab($"Script{_untitledCounter++}.csx", "", dirty: false);
         _tabsOuter.AddView(_btnAddTab);
         _root.AddView(_tabsOuter, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
@@ -283,7 +284,7 @@ public sealed class MainActivity : AppCompatActivity
         // 7. Compact Status Bar (status + Err/Warn + BP + Ln/Col + UTF-8)
         _statusBar = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         _statusBar.SetGravity(GravityFlags.CenterVertical);
-        _statusBar.SetPadding(Dp(8), Dp(3), Dp(8), Dp(3));
+        _statusBar.SetPadding(Dp(8), Dp(2), Dp(8), Dp(2));
 
         _busyBar = new ProgressBar(this, null, global::Android.Resource.Attribute.ProgressBarStyleSmall)
         {
@@ -295,32 +296,38 @@ public sealed class MainActivity : AppCompatActivity
         _statusBar.AddView(_busyBar, busyLp);
 
         _statusText = new TextView(this) { Text = "Initializing Roslyn…" };
-        _statusText.SetTextSize(ComplexUnitType.Sp, 11f);
+        ThemedUi.Compact(_statusText);
+        _statusText.SetTextSize(ComplexUnitType.Sp, 12f);
         _statusText.SetSingleLine(true);
         _statusBar.AddView(_statusText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f));
 
         var codeFont = ThemedUi.GetCodeTypeface(this);
         _diagSummaryText = new TextView(this) { Text = "0E 0W", Typeface = codeFont };
-        _diagSummaryText.SetTextSize(ComplexUnitType.Sp, 10.5f);
+        ThemedUi.Compact(_diagSummaryText);
+        _diagSummaryText.SetTextSize(ComplexUnitType.Sp, 12f);
         _diagSummaryText.SetPadding(Dp(6), 0, Dp(6), 0);
         _statusBar.AddView(_diagSummaryText);
 
         _bpSummaryText = new TextView(this) { Text = "0 BP", Typeface = codeFont };
-        _bpSummaryText.SetTextSize(ComplexUnitType.Sp, 10.5f);
+        ThemedUi.Compact(_bpSummaryText);
+        _bpSummaryText.SetTextSize(ComplexUnitType.Sp, 12f);
         _bpSummaryText.SetPadding(Dp(4), 0, Dp(6), 0);
         _statusBar.AddView(_bpSummaryText);
 
         _cursorText = new TextView(this) { Text = "Ln 1, Col 1", Typeface = codeFont };
-        _cursorText.SetTextSize(ComplexUnitType.Sp, 10.5f);
+        ThemedUi.Compact(_cursorText);
+        _cursorText.SetTextSize(ComplexUnitType.Sp, 12f);
         _cursorText.SetPadding(Dp(4), 0, Dp(6), 0);
         _statusBar.AddView(_cursorText);
 
         _encodingText = new TextView(this) { Text = "UTF-8" };
-        _encodingText.SetTextSize(ComplexUnitType.Sp, 10.5f);
+        ThemedUi.Compact(_encodingText);
+        _encodingText.SetTextSize(ComplexUnitType.Sp, 12f);
         _statusBar.AddView(_encodingText);
 
         _root.AddView(_statusBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
 
+        ThemedUi.CompactTree(_root);
         SetContentView(_root);
         UpdateRunButtons();
     }
@@ -328,16 +335,19 @@ public sealed class MainActivity : AppCompatActivity
     private LinearLayout BuildFindBar()
     {
         var bar = new LinearLayout(this) { Orientation = Orientation.Vertical };
-        bar.SetPadding(Dp(8), Dp(4), Dp(8), Dp(4));
+        bar.SetPadding(Dp(6), Dp(3), Dp(6), Dp(3));
 
         var row1 = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         row1.SetGravity(GravityFlags.CenterVertical);
         _findInput = new EditText(this) { Hint = "Find…" };
         _findInput.SetSingleLine(true);
+        ThemedUi.Compact(_findInput);
+        _findInput.SetPadding(Dp(8), Dp(4), Dp(8), Dp(4));
         _findInput.SetTextSize(ComplexUnitType.Sp, 12.5f);
         var btnPrev = MakeSmallBtn("▲", () => _editor.FindNext(_findInput.Text ?? "", _findMatchCase.Checked, backwards: true));
         var btnNext = MakeSmallBtn("▼", () => _editor.FindNext(_findInput.Text ?? "", _findMatchCase.Checked, backwards: false));
         _findMatchCase = new CheckBox(this) { Text = "Aa" };
+        ThemedUi.Compact(_findMatchCase);
         _findMatchCase.SetTextSize(ComplexUnitType.Sp, 11.5f);
         var btnClose = MakeSmallBtn("✕", () => _findBar.Visibility = ViewStates.Gone);
 
@@ -351,6 +361,8 @@ public sealed class MainActivity : AppCompatActivity
         row2.SetGravity(GravityFlags.CenterVertical);
         _replaceInput = new EditText(this) { Hint = "Replace with…" };
         _replaceInput.SetSingleLine(true);
+        ThemedUi.Compact(_replaceInput);
+        _replaceInput.SetPadding(Dp(8), Dp(4), Dp(8), Dp(4));
         _replaceInput.SetTextSize(ComplexUnitType.Sp, 12.5f);
         var btnRep = MakeSmallBtn("Replace", () => _editor.ReplaceCurrent(_findInput.Text ?? "", _replaceInput.Text ?? "", _findMatchCase.Checked));
         var btnRepAll = MakeSmallBtn("All", () =>
@@ -716,13 +728,13 @@ public sealed class MainActivity : AppCompatActivity
 
             var pill = new LinearLayout(this) { Orientation = Orientation.Horizontal, Clickable = true };
             pill.SetGravity(GravityFlags.CenterVertical);
-            pill.SetPadding(Dp(10), Dp(6), Dp(6), Dp(6));
+            pill.SetPadding(Dp(9), Dp(4), Dp(4), Dp(4));
 
             if (active)
             {
                 var baseBg = new GradientDrawable();
                 baseBg.SetColor(_theme.EditorBg);
-                baseBg.SetStroke(1, _theme.Border);
+                baseBg.SetStroke(ThemedUi.Hairline(this), _theme.Border);
                 baseBg.SetCornerRadius(Dp(4));
                 var underline = new ColorDrawable(_theme.Accent);
                 var layer = new LayerDrawable(new Drawable[] { baseBg, underline });
@@ -735,37 +747,39 @@ public sealed class MainActivity : AppCompatActivity
                 pill.Background = ThemedUi.MakeBorderedPressable(this, _theme.Surface, _theme.SurfaceAlt, _theme.Border, 4f);
             }
 
-            var tag = new TextView(this) { Text = "C# ", Typeface = Typeface.DefaultBold };
+            var tag = ThemedUi.Compact(new TextView(this) { Text = "C#", Typeface = Typeface.DefaultBold });
             tag.SetTextColor(_theme.IconGreen);
-            tag.SetTextSize(ComplexUnitType.Sp, 11f);
+            tag.SetTextSize(ComplexUnitType.Sp, 12f);
+            tag.SetPadding(0, 0, Dp(6), 0);
             pill.AddView(tag);
 
-            var lbl = new TextView(this) { Text = tab.Title };
+            var lbl = ThemedUi.Compact(new TextView(this) { Text = tab.Title });
             lbl.SetTextColor(active ? _theme.Text : _theme.TextMuted);
-            lbl.SetTextSize(ComplexUnitType.Sp, 12f);
+            lbl.SetTextSize(ComplexUnitType.Sp, 12.5f);
             lbl.SetSingleLine(true);
             pill.AddView(lbl);
 
             if (tab.IsDirty)
             {
-                var dot = new TextView(this) { Text = " ●" };
+                var dot = ThemedUi.Compact(new TextView(this) { Text = " ●" });
                 dot.SetTextColor(_theme.Error);
                 dot.SetTextSize(ComplexUnitType.Sp, 10f);
                 pill.AddView(dot);
             }
 
-            var close = new TextView(this) { Text = "  ×", Clickable = true };
+            var close = ThemedUi.Compact(new TextView(this) { Text = "✕", Clickable = true });
             close.SetTextColor(_theme.TextMuted);
-            close.SetTextSize(ComplexUnitType.Sp, 13f);
-            close.SetPadding(Dp(4), 0, Dp(3), 0);
+            close.SetTextSize(ComplexUnitType.Sp, 11f);
+            close.SetPadding(Dp(6), 0, Dp(4), 0);
             close.Click += (_, __) => RequestCloseTab(idx);
             pill.AddView(close);
 
             pill.Click += (_, __) => SwitchToTab(idx);
 
             var lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent);
-            lp.SetMargins(Dp(2), Dp(2), Dp(2), Dp(2));
+            lp.SetMargins(0, 0, Dp(4), 0);
             target.AddView(pill, lp);
+            ThemedUi.CompactTree(pill);
         }
     }
 
@@ -773,11 +787,14 @@ public sealed class MainActivity : AppCompatActivity
 
     private void AddMenuButton(string title, Action<View> handler)
     {
-        var tv = new TextView(this) { Text = title, Clickable = true };
+        var tv = ThemedUi.Compact(new TextView(this) { Text = title, Clickable = true });
         tv.SetTextSize(ComplexUnitType.Sp, 13f);
-        tv.SetPadding(Dp(10), Dp(6), Dp(10), Dp(6));
+        tv.SetPadding(Dp(9), Dp(4), Dp(9), Dp(4));
+        var mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent);
+        mlp.SetMargins(Dp(1), 0, Dp(1), 0);
+        tv.LayoutParameters = mlp;
         tv.Click += (_, __) => handler(tv);
-        _menuBar.AddView(tv);
+        _menuBar.AddView(tv, mlp);
         _menuButtons.Add(tv);
     }
 
@@ -1307,15 +1324,15 @@ public sealed class MainActivity : AppCompatActivity
         if (dockRight)
         {
             _editor.LayoutParameters = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, edWeight);
-            _splitter.LayoutParameters = new LinearLayout.LayoutParams(Dp(10), ViewGroup.LayoutParams.MatchParent);
-            _splitterGrip.LayoutParameters = new FrameLayout.LayoutParams(Dp(3), Dp(36)) { Gravity = GravityFlags.Center };
+            _splitter.LayoutParameters = new LinearLayout.LayoutParams(Dp(6), ViewGroup.LayoutParams.MatchParent);
+            _splitterGrip.LayoutParameters = new FrameLayout.LayoutParams(Dp(3), Dp(44)) { Gravity = GravityFlags.Center };
             _outputPane.LayoutParameters = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, outWeight);
         }
         else
         {
             _editor.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, edWeight);
-            _splitter.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(10));
-            _splitterGrip.LayoutParameters = new FrameLayout.LayoutParams(Dp(36), Dp(3)) { Gravity = GravityFlags.Center };
+            _splitter.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(8));
+            _splitterGrip.LayoutParameters = new FrameLayout.LayoutParams(Dp(44), Dp(3)) { Gravity = GravityFlags.Center };
             _outputPane.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, outWeight);
         }
         _splitContainer.RequestLayout();
@@ -1362,9 +1379,9 @@ public sealed class MainActivity : AppCompatActivity
     {
         var btn = new ImageButton(this) { ContentDescription = desc };
         btn.SetImageResource(drawableRes);
-        btn.SetPadding(Dp(7), Dp(5), Dp(7), Dp(5));
+        ThemedUi.CompactIconButton(btn, 28, 24, 16);
         btn.Click += (_, __) => onClick();
-        _toolbarRow.AddView(btn);
+        _toolbarRow.AddView(btn, new LinearLayout.LayoutParams(Dp(28), Dp(24)));
         _toolbarButtons.Add(btn);
         return btn;
     }
@@ -1372,23 +1389,23 @@ public sealed class MainActivity : AppCompatActivity
     private void AddToolbarSep()
     {
         var sep = new View(this);
-        var lp = new LinearLayout.LayoutParams(Math.Max(1, Dp(1)), Dp(18));
-        lp.SetMargins(Dp(3), 0, Dp(3), 0);
+        var lp = new LinearLayout.LayoutParams(ThemedUi.Hairline(this), Dp(16));
+        lp.SetMargins(Dp(4), 0, Dp(4), 0);
         _toolbarRow.AddView(sep, lp);
         _toolbarSeps.Add(sep);
     }
 
     private TextView MakeSmallBtn(string label, Action onClick)
     {
-        var tv = new TextView(this)
+        var tv = ThemedUi.Compact(new TextView(this)
         {
             Text = label,
             Clickable = true,
             Background = ThemedUi.MakeFlatPressable(this, _theme.Border, 4f)
-        };
+        });
         tv.SetTextSize(ComplexUnitType.Sp, 12f);
         tv.SetTextColor(_theme.Text);
-        tv.SetPadding(Dp(8), Dp(5), Dp(8), Dp(5));
+        tv.SetPadding(Dp(8), Dp(3), Dp(8), Dp(3));
         tv.Click += (_, __) => onClick();
         return tv;
     }

@@ -171,16 +171,16 @@ public static class Dialogs
                 if (!string.IsNullOrEmpty(f) && !ns.Contains(f, StringComparison.OrdinalIgnoreCase)) continue;
                 var row = new LinearLayout(activity) { Orientation = Orientation.Horizontal };
                 row.SetGravity(GravityFlags.CenterVertical);
-                row.SetPadding(Dp(activity, 6), Dp(activity, 5), Dp(activity, 6), Dp(activity, 5));
-                var tv = new TextView(activity) { Text = ns, Typeface = font };
+                row.SetPadding(Dp(activity, 6), Dp(activity, 2), Dp(activity, 6), Dp(activity, 2));
+                var tv = ThemedUi.Compact(new TextView(activity) { Text = ns, Typeface = font });
                 tv.SetTextColor(theme.Text);
                 tv.SetTextSize(ComplexUnitType.Sp, 12.5f);
-                var rm = new TextView(activity)
+                var rm = ThemedUi.Compact(new TextView(activity)
                 {
                     Text = "✕",
                     Clickable = true,
                     Background = ThemedUi.MakeFlatPressable(activity, theme.SurfaceAlt, 4f)
-                };
+                });
                 rm.SetTextColor(theme.IconRed);
                 rm.SetPadding(Dp(activity, 10), Dp(activity, 3), Dp(activity, 8), Dp(activity, 3));
                 rm.Click += (_, __) => { settings.Imports.Remove(ns); onChanged(); Rebuild(); };
@@ -233,15 +233,15 @@ public static class Dialogs
         var appearList = new LinearLayout(activity) { Orientation = Orientation.Vertical };
         foreach (var t in AppTheme.All)
         {
-            var btn = new TextView(activity)
+            var btn = ThemedUi.Compact(new TextView(activity)
             {
                 Text = (t.Name == settings.ThemeName ? "●  " : "○  ") + t.Name,
                 Clickable = true,
                 Background = ThemedUi.MakeFlatPressable(activity, theme.AccentSoft, 4f)
-            };
+            });
             btn.SetTextColor(theme.Text);
-            btn.SetTextSize(ComplexUnitType.Sp, 13.5f);
-            btn.SetPadding(Dp(activity, 8), Dp(activity, 8), Dp(activity, 8), Dp(activity, 8));
+            btn.SetTextSize(ComplexUnitType.Sp, 12.5f);
+            btn.SetPadding(Dp(activity, 8), Dp(activity, 4), Dp(activity, 8), Dp(activity, 4));
             btn.Click += (_, __) =>
             {
                 settings.ThemeName = t.Name;
@@ -304,7 +304,8 @@ public static class Dialogs
         var rg = new RadioGroup(activity);
         foreach (var mode in new[] { (IoDockMode.Sensor, "According to Sensor"), (IoDockMode.Bottom, "Bottom"), (IoDockMode.Right, "Right side") })
         {
-            var rb = new RadioButton(activity) { Text = mode.Item2, Checked = settings.IoDock == mode.Item1 };
+            var rb = ThemedUi.Compact(new RadioButton(activity) { Text = mode.Item2, Checked = settings.IoDock == mode.Item1 });
+            rb.SetTextSize(ComplexUnitType.Sp, 12.5f);
             rb.SetTextColor(theme.Text);
             rb.Click += (_, __) => { settings.IoDock = mode.Item1; onApply(); };
             rg.AddView(rb);
@@ -350,9 +351,9 @@ public static class Dialogs
         for (int i = 0; i < sections.Length; i++)
         {
             int idx = i;
-            var tb = new TextView(activity) { Text = sections[i].Name, Clickable = true };
-            tb.SetTextSize(ComplexUnitType.Sp, 13f);
-            tb.SetPadding(Dp(activity, 10), Dp(activity, 6), Dp(activity, 10), Dp(activity, 6));
+            var tb = ThemedUi.Compact(new TextView(activity) { Text = sections[i].Name, Clickable = true });
+            tb.SetTextSize(ComplexUnitType.Sp, 12.5f);
+            tb.SetPadding(Dp(activity, 9), Dp(activity, 4), Dp(activity, 9), Dp(activity, 4));
             tb.Click += (_, __) => SelectSection(idx);
             catRow.AddView(tb);
             tabButtons.Add(tb);
@@ -574,22 +575,23 @@ public static class Dialogs
 
     private static EditText MakeEditText(Context ctx, AppTheme theme, string hint)
     {
-        var et = new EditText(ctx) { Hint = hint };
+        var et = ThemedUi.Compact(new EditText(ctx) { Hint = hint });
         et.SetTextColor(theme.Text);
         et.SetHintTextColor(theme.TextMuted);
         et.SetTextSize(ComplexUnitType.Sp, 13f);
         var bg = new GradientDrawable();
         bg.SetColor(theme.EditorBg);
-        bg.SetStroke(Math.Max(1, Dp(ctx, 1)), theme.Border);
+        bg.SetStroke(ThemedUi.Hairline(ctx), theme.Border);
         bg.SetCornerRadius(Dp(ctx, 5));
         et.Background = bg;
-        et.SetPadding(Dp(ctx, 9), Dp(ctx, 7), Dp(ctx, 9), Dp(ctx, 7));
+        et.SetPadding(Dp(ctx, 8), Dp(ctx, 5), Dp(ctx, 8), Dp(ctx, 5));
+        et.SetMinHeight(Dp(ctx, 30));
         return et;
     }
 
     private static TextView MakeButton(Context ctx, AppTheme theme, string text, bool accent = false)
     {
-        var btn = new TextView(ctx)
+        var btn = ThemedUi.Compact(new TextView(ctx)
         {
             Text = text,
             Clickable = true,
@@ -600,18 +602,19 @@ public static class Dialogs
                 accent ? theme.AccentSoft : theme.Border,
                 accent ? theme.Accent : theme.Border,
                 5f)
-        };
+        });
         btn.SetTextSize(ComplexUnitType.Sp, 12.5f);
         btn.SetTextColor(accent ? Color.White : theme.Text);
-        btn.SetPadding(Dp(ctx, 12), Dp(ctx, 7), Dp(ctx, 12), Dp(ctx, 7));
+        btn.SetPadding(Dp(ctx, 12), Dp(ctx, 5), Dp(ctx, 12), Dp(ctx, 5));
         return btn;
     }
 
     private static Switch MakeSwitch(Context ctx, AppTheme theme, string label, bool initial, Action<bool> onChanged)
     {
-        var sw = new Switch(ctx) { Text = label, Checked = initial };
+        var sw = ThemedUi.Compact(new Switch(ctx) { Text = label, Checked = initial });
+        sw.SetTextSize(ComplexUnitType.Sp, 12.5f);
         sw.SetTextColor(theme.Text);
-        sw.SetPadding(0, Dp(ctx, 6), 0, Dp(ctx, 6));
+        sw.SetPadding(0, Dp(ctx, 3), 0, Dp(ctx, 3));
         sw.CheckedChange += (_, e) => onChanged(e.IsChecked);
         return sw;
     }

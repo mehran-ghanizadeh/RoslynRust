@@ -67,25 +67,25 @@ public sealed class VirtualKeyboardBar : LinearLayout
         var font = ThemedUi.GetCodeTypeface(context);
 
         _topBorder = new View(context);
-        AddView(_topBorder, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Math.Max(1, ThemedUi.Dp(context, 1))));
+        AddView(_topBorder, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ThemedUi.Hairline(context)));
 
         _scroll = new HorizontalScrollView(context) { HorizontalScrollBarEnabled = false };
         _strip = new LinearLayout(context) { Orientation = Orientation.Horizontal };
-        _strip.SetPadding(ThemedUi.Dp(context, 4), ThemedUi.Dp(context, 4), ThemedUi.Dp(context, 4), ThemedUi.Dp(context, 4));
+        _strip.SetPadding(ThemedUi.Dp(context, 3), ThemedUi.Dp(context, 3), ThemedUi.Dp(context, 3), ThemedUi.Dp(context, 3));
 
-        int pH = ThemedUi.Dp(context, 10), pV = ThemedUi.Dp(context, 6), minW = ThemedUi.Dp(context, 36), m = ThemedUi.Dp(context, 2);
+        int pH = ThemedUi.Dp(context, 8), pV = ThemedUi.Dp(context, 4), minW = ThemedUi.Dp(context, 30), m = ThemedUi.Dp(context, 2);
 
         foreach (var (label, action, payload) in Keys)
         {
-            var btn = new TextView(context)
+            var btn = ThemedUi.Compact(new TextView(context)
             {
                 Text = label,
                 Typeface = font,
                 Gravity = GravityFlags.Center,
                 Clickable = true,
                 Focusable = false
-            };
-            btn.SetTextSize(ComplexUnitType.Sp, 13f);
+            });
+            btn.SetTextSize(ComplexUnitType.Sp, 12f);
             btn.SetPadding(pH, pV, pH, pV);
             btn.SetMinWidth(minW);
             btn.Click += (_, __) =>
@@ -121,7 +121,7 @@ public sealed class VirtualKeyboardBar : LinearLayout
         for (int i = 0; i < _buttons.Count; i++)
         {
             var b = _buttons[i];
-            b.Background = ThemedUi.MakeBorderedPressable(Context!, theme.SurfaceAlt, theme.AccentSoft, theme.Border, 4.5f);
+            b.Background = ThemedUi.MakeBorderedPressable(Context!, theme.SurfaceAlt, theme.AccentSoft, theme.Border, 3f);
             b.SetTextColor(i == 1 ? theme.IconYellow : theme.Text);
         }
     }
